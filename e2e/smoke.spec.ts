@@ -160,7 +160,7 @@ test("the language switch changes the home page copy", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "English" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("AI subscription");
-  await expect(page.getByRole("link", { name: "View plans" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Browse products", exact: true })).toBeVisible();
   await page.goto("/products");
   await expect(page.getByRole("button", { name: "English" })).toHaveAttribute("aria-pressed", "true");
   await page.goto("/help");
