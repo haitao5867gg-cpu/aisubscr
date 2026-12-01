@@ -1021,3 +1021,11 @@ h1, h2, h3, h4 { line-height: 1.3; font-weight: 700; color: var(--text); }
 @media (max-width: 980px) and (min-width: 721px) {
   .ledger-row { grid-template-columns: minmax(0, 1fr) auto; }
 }
+
+.form-card { padding: 1.25rem; }
+.form-card h2 { margin: 0; font-size: 1.05rem; }
+.ticket-upload-hint { color: var(--muted); margin: .4rem 0 0; font-size: .9rem; }
+.ticket-upload-list { list-style: none; margin: .55rem 0 0; padding: 0; }
+.ticket-upload-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; padding-block: .3rem; }
+.ticket-upload-list a { min-width: 0; overflow-wrap: anywhere; }
+.ticket-upload-error { margin-top: .65rem; }

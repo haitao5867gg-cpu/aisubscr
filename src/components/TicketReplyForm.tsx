@@ -1,104 +1,100 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDict } from "@/components/LocaleProvider";
-import { uploadTicketImage } from "@/lib/upload-client";
+import { TicketAttachmentField, type TicketUpload } from "./TicketAttachmentField";
 
 export function TicketReplyForm({ ticketId, admin = false }: { ticketId: string; admin?: boolean }) {
-  const zh = useDict();
+  const t = useDict();
   const router = useRouter();
+  const hintId = useId();
+  const errorId = useId();
+  const bodyInput = useRef<HTMLTextAreaElement>(null);
   const [body, setBody] = useState("");
   const [internal, setInternal] = useState(false);
-  const [attachments, setAttachments] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [attachments, setAttachments] = useState<TicketUpload[]>([]);
+  const [sending, setSending] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
-  const url = admin ? `/api/admin/tickets/${ticketId}/reply` : `/api/tickets/${ticketId}/reply`;
-  const fieldId = `reply-${ticketId}`;
+  const [invalidBody, setInvalidBody] = useState(false);
+  const busy = sending || uploading;
+  const fieldId = "reply-" + ticketId;
+  const url = (admin ? "/api/admin/tickets/" : "/api/tickets/") + ticketId + "/reply";
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    setError("");
+    setInvalidBody(false);
+    const reply = body.trim();
+    if (!reply) {
+      setInvalidBody(true);
+      setError(t.common.fieldRequired);
+      bodyInput.current?.focus();
+      return;
+    }
+
+    setSending(true);
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          body: reply,
+          ...(admin ? { internal } : {}),
+          ...(attachments.length ? { attachments: attachments.map((item) => item.url) } : {}),
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(typeof data.error === "string" && data.error ? data.error : t.shop.replyFailed);
+        return;
+      }
+      setBody("");
+      setInternal(false);
+      setAttachments([]);
+      router.refresh();
+    } catch {
+      setError(t.common.requestFailed);
+    } finally {
+      setSending(false);
+    }
+  }
 
   return (
-    <form
-      className="stack"
-      noValidate
-      onSubmit={async (event) => {
-        event.preventDefault();
-        setError("");
-        if (!body.trim()) {
-          setError(zh.common.fieldRequired);
-          return;
-        }
-        setBusy(true);
-        try {
-          const res = await fetch(url, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              body: body.trim(),
-              ...(admin ? { internal } : {}),
-              ...(attachments.length ? { attachments } : {}),
-            }),
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) {
-            setError(typeof data.error === "string" && data.error ? data.error : zh.shop.replyFailed);
-            return;
-          }
-          setBody("");
-          setInternal(false);
-          setAttachments([]);
-          router.refresh();
-        } catch {
-          setError(zh.common.requestFailed);
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
-      <label className="label" htmlFor={fieldId}>{admin && internal ? zh.ticket.internal : zh.ticket.reply}</label>
-      <textarea id={fieldId} className="textarea" required maxLength={4000} aria-invalid={Boolean(error)} value={body} onChange={(event) => setBody(event.target.value)} />
-      <p className="muted" style={{ margin: 0 }}>{admin && internal ? zh.ticket.internalHint : zh.ticket.replyHint}</p>
+    <form className="stack" noValidate aria-busy={busy} onSubmit={submit}>
+      <label className="label" htmlFor={fieldId}>{admin && internal ? t.ticket.internal : t.ticket.reply}</label>
+      <textarea
+        id={fieldId}
+        name="body"
+        className="textarea"
+        required
+        maxLength={4000}
+        ref={bodyInput}
+        aria-invalid={invalidBody || undefined}
+        aria-describedby={invalidBody ? errorId + " " + hintId : hintId}
+        value={body}
+        onChange={(event) => setBody(event.target.value)}
+      />
+      <p id={hintId} className="ticket-upload-hint">{admin && internal ? t.ticket.internalHint : t.ticket.replyHint}</p>
       {admin && (
-        <label className="row" style={{ margin: 0 }}>
-          <input type="checkbox" checked={internal} onChange={(event) => setInternal(event.target.checked)} />
-          {zh.ticket.internal}
+        <label className="row">
+          <input type="checkbox" checked={internal} disabled={sending} onChange={(event) => setInternal(event.target.checked)} />
+          {t.ticket.internal}
         </label>
       )}
-      <div>
-        <label className="label" htmlFor={`${fieldId}-files`}>{zh.ticket.attachments}</label>
-        <input
-          id={`${fieldId}-files`}
-          className="input"
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (!file) return;
-            if (attachments.length >= 4) {
-              setError(zh.ticket.attachLimit);
-              return;
-            }
-            if (file.size > 5 * 1024 * 1024) {
-              setError(zh.ticket.uploadInvalid);
-              return;
-            }
-            setBusy(true);
-            setError("");
-            void uploadTicketImage(file)
-              .then((uploaded) => setAttachments((current) => [...current, uploaded].slice(0, 4)))
-              .catch((uploadError: unknown) => {
-                setError(uploadError instanceof Error && uploadError.message ? uploadError.message : zh.ticket.uploadInvalid);
-              })
-              .finally(() => setBusy(false));
-          }}
-        />
-        {attachments.length > 0 && (
-          <p className="muted" style={{ margin: "0.35rem 0 0" }}>{attachments.length} / 4</p>
-        )}
-      </div>
-      {error && <div className="alert alert-danger" role="alert">{error}</div>}
+      <TicketAttachmentField
+        inputId={fieldId + "-files"}
+        items={attachments}
+        disabled={sending}
+        uploading={uploading}
+        onChange={setAttachments}
+        onUploadingChange={setUploading}
+      />
+      {error && <div id={errorId} className="alert alert-danger" role="alert">{error}</div>}
       <button className="btn btn-primary" disabled={busy} type="submit">
-        {busy ? zh.common.loading : admin && internal ? zh.ticket.internal : zh.ticket.reply}
+        {sending ? t.common.loading : admin && internal ? t.ticket.internal : t.ticket.reply}
       </button>
     </form>
   );

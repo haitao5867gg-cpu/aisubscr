@@ -1,11 +1,9 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useId, useRef, useState } from "react";
 import { useDict } from "@/components/LocaleProvider";
-import { uploadTicketImage } from "@/lib/upload-client";
-
-const CATEGORIES = ["order", "billing", "account", "technical", "other"] as const;
+import { TICKET_CATEGORIES, type TicketCategory } from "@/lib/tickets";
+import { TicketAttachmentField, type TicketUpload } from "./TicketAttachmentField";
 
 export function TicketForm({
   orderId,
@@ -14,149 +12,125 @@ export function TicketForm({
   orderId?: string;
   orders?: { id: string; orderNo: string }[];
 }) {
-  const zh = useDict();
-  const router = useRouter();
+  const t = useDict();
+  const errorId = useId();
+  const subjectInput = useRef<HTMLInputElement>(null);
+  const bodyInput = useRef<HTMLTextAreaElement>(null);
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
-  const [category, setCategory] = useState<(typeof CATEGORIES)[number]>(orderId ? "order" : "other");
+  const [category, setCategory] = useState<TicketCategory>(orderId ? "order" : "other");
   const [linkedOrder, setLinkedOrder] = useState(orderId ?? "");
-  const [attachments, setAttachments] = useState<{ url: string }[]>([]);
-  const [busy, setBusy] = useState(false);
+  const [attachments, setAttachments] = useState<TicketUpload[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
+  const [invalidField, setInvalidField] = useState<"subject" | "body" | null>(null);
+  const busy = saving || uploading;
 
-  async function addFiles(list: FileList | null) {
-    if (!list?.length) return;
-    const room = 4 - attachments.length;
-    if (room <= 0) {
-      setError(zh.ticket.attachLimit);
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    setError("");
+    setInvalidField(null);
+    const title = subject.trim();
+    const details = body.trim();
+    if (!title || !details) {
+      setError(t.common.fieldRequired);
+      if (!title) {
+        setInvalidField("subject");
+        subjectInput.current?.focus();
+      } else {
+        setInvalidField("body");
+        bodyInput.current?.focus();
+      }
       return;
     }
-    setBusy(true);
-    setError("");
+
+    setSaving(true);
     try {
-      const files = Array.from(list);
-      const next = [...attachments];
-      for (const file of files.slice(0, room)) {
-        if (file.size > 5 * 1024 * 1024) {
-          setError(zh.ticket.uploadInvalid);
-          continue;
-        }
-        const url = await uploadTicketImage(file);
-        next.push({ url });
+      const response = await fetch("/api/tickets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          subject: title,
+          body: details,
+          category,
+          ...(linkedOrder ? { orderId: linkedOrder } : {}),
+          ...(attachments.length ? { attachments: attachments.map((item) => item.url) } : {}),
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      const ticketId = typeof data.ticket?.id === "string" ? data.ticket.id : "";
+      if (response.ok && ticketId) {
+        window.location.assign("/tickets/" + encodeURIComponent(ticketId));
+        return;
       }
-      setAttachments(next);
-      if (files.length > room) setError(zh.ticket.attachLimit);
-    } catch (uploadError) {
-      setError(uploadError instanceof Error && uploadError.message ? uploadError.message : zh.ticket.uploadInvalid);
-    } finally {
-      setBusy(false);
+      setError(typeof data.error === "string" && data.error ? data.error : t.shop.ticketFailed);
+    } catch {
+      setError(t.common.requestFailed);
     }
+    setSaving(false);
   }
 
   return (
-    <form
-      className="card stack"
-      style={{ padding: "1.25rem" }}
-      noValidate
-      onSubmit={async (event) => {
-        event.preventDefault();
-        setError("");
-        if (!subject.trim() || !body.trim()) {
-          setError(zh.common.fieldRequired);
-          return;
-        }
-        setBusy(true);
-        try {
-          const res = await fetch("/api/tickets", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              subject: subject.trim(),
-              body: body.trim(),
-              category,
-              ...(linkedOrder ? { orderId: linkedOrder } : {}),
-              ...(attachments.length ? { attachments: attachments.map((item) => item.url) } : {}),
-            }),
-          });
-          const data = await res.json().catch(() => ({}));
-          const ticketId = typeof data.ticket?.id === "string" ? data.ticket.id : "";
-          if (!res.ok || !ticketId) {
-            setError(typeof data.error === "string" && data.error ? data.error : zh.shop.ticketFailed);
-            setBusy(false);
-            return;
-          }
-          // Do not router.refresh() here. It revalidates this form page and can
-          // cancel the navigation, so the ticket is saved but the heading never appears.
-          router.push(`/tickets/${ticketId}`);
-        } catch {
-          setError(zh.common.requestFailed);
-          setBusy(false);
-        }
-      }}
-    >
-      <h2 style={{ margin: 0, fontSize: "1.05rem" }}>{zh.order.createTicket}</h2>
+    <form className="card stack form-card" noValidate aria-busy={busy} onSubmit={submit}>
+      <h2>{t.order.createTicket}</h2>
       <div>
-        <label className="label" htmlFor="ticket-subject">{zh.ticket.subject}</label>
-        <input id="ticket-subject" className="input" required maxLength={120} aria-invalid={Boolean(error)} value={subject} onChange={(event) => setSubject(event.target.value)} />
+        <label className="label" htmlFor="ticket-subject">{t.ticket.subject}</label>
+        <input
+          id="ticket-subject"
+          name="subject"
+          className="input"
+          required
+          maxLength={120}
+          ref={subjectInput}
+          aria-invalid={invalidField === "subject" || undefined}
+          aria-describedby={invalidField === "subject" ? errorId : undefined}
+          value={subject}
+          onChange={(event) => setSubject(event.target.value)}
+        />
       </div>
       <div>
-        <label className="label" htmlFor="ticket-category">{zh.ticket.category}</label>
-        <select id="ticket-category" className="select" value={category} onChange={(event) => setCategory(event.target.value as (typeof CATEGORIES)[number])}>
-          {CATEGORIES.map((item) => (
-            <option key={item} value={item}>{zh.ticket.categories[item]}</option>
-          ))}
+        <label className="label" htmlFor="ticket-category">{t.ticket.category}</label>
+        <select id="ticket-category" className="select" value={category} onChange={(event) => setCategory(event.target.value as TicketCategory)}>
+          {TICKET_CATEGORIES.map((item) => <option key={item} value={item}>{t.ticket.categories[item]}</option>)}
         </select>
       </div>
       {!orderId && orders.length > 0 && (
         <div>
-          <label className="label" htmlFor="ticket-order">{zh.ticket.order}</label>
+          <label className="label" htmlFor="ticket-order">{t.ticket.order}</label>
           <select id="ticket-order" className="select" value={linkedOrder} onChange={(event) => setLinkedOrder(event.target.value)}>
-            <option value="">{zh.ticket.noOrder}</option>
-            {orders.map((order) => (
-              <option key={order.id} value={order.id}>{order.orderNo}</option>
-            ))}
+            <option value="">{t.ticket.noOrder}</option>
+            {orders.map((order) => <option key={order.id} value={order.id}>{order.orderNo}</option>)}
           </select>
         </div>
       )}
       <div>
-        <label className="label" htmlFor="ticket-body">{zh.ticket.body}</label>
-        <textarea id="ticket-body" className="textarea" required maxLength={4000} aria-invalid={Boolean(error)} value={body} onChange={(event) => setBody(event.target.value)} />
-      </div>
-      <div>
-        <label className="label" htmlFor="ticket-files">{zh.ticket.attachments}</label>
-        <input
-          id="ticket-files"
-          className="input"
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          multiple
-          onChange={(event) => {
-            const files = event.target.files;
-            event.target.value = "";
-            void addFiles(files);
-          }}
+        <label className="label" htmlFor="ticket-body">{t.ticket.body}</label>
+        <textarea
+          id="ticket-body"
+          name="body"
+          className="textarea"
+          required
+          maxLength={4000}
+          ref={bodyInput}
+          aria-invalid={invalidField === "body" || undefined}
+          aria-describedby={invalidField === "body" ? errorId : undefined}
+          value={body}
+          onChange={(event) => setBody(event.target.value)}
         />
-        <p className="muted" style={{ margin: "0.35rem 0 0" }}>{zh.ticket.attachHint}</p>
-        {attachments.length > 0 && (
-          <ul className="stack" style={{ margin: "0.6rem 0 0", padding: 0, listStyle: "none" }}>
-            {attachments.map((item) => (
-              <li key={item.url} className="row">
-                <a className="text-link" href={item.url}>{zh.ticket.attachmentAlt}</a>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  onClick={() => setAttachments((current) => current.filter((entry) => entry.url !== item.url))}
-                >
-                  {zh.ticket.removeAttachment}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
       </div>
-      {error && <div className="alert alert-danger" role="alert">{error}</div>}
+      <TicketAttachmentField
+        inputId="ticket-files"
+        items={attachments}
+        disabled={saving}
+        uploading={uploading}
+        onChange={setAttachments}
+        onUploadingChange={setUploading}
+      />
+      {error && <div id={errorId} className="alert alert-danger" role="alert">{error}</div>}
       <button className="btn btn-primary" disabled={busy} type="submit">
-        {busy ? zh.common.loading : zh.common.submit}
+        {saving ? t.common.loading : t.common.submit}
       </button>
     </form>
   );
