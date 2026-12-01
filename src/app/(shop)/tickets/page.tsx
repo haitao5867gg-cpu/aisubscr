@@ -112,7 +112,7 @@ export default async function TicketsPage({
       {tickets.length > 0 && (
         <div className="card account-list">
           {tickets.map((ticket) => (
-            <Link key={ticket.id} href={"/tickets/" + ticket.id} className="ledger-row">
+            <a key={ticket.id} href={"/tickets/" + ticket.id} className="ledger-row">
               <strong>{ticket.subject}</strong>
               <span className="muted">
                 {categories[ticket.category] || ticket.category}
@@ -120,7 +120,7 @@ export default async function TicketsPage({
               </span>
               <time className="muted" dateTime={ticket.updatedAt.toISOString()}>{formatDay(ticket.updatedAt)}</time>
               <StatusBadge status={ticket.status} kind="ticket" />
-            </Link>
+            </a>
           ))}
         </div>
       )}

@@ -92,12 +92,12 @@ export default async function AccountPage() {
             {active.length > 0 && (
               <div className="card account-list">
                 {active.map((order) => (
-                  <Link key={order.id} href={`/orders/${order.id}`} className="ledger-row">
+                  <a key={order.id} href={`/orders/${order.id}`} className="ledger-row">
                     <strong>{order.orderNo}</strong>
                     <span className="muted">{order.items.map((item) => item.productName).join(zh.common.listSep)}</span>
                     <span>{formatRmb(order.totalCents)}</span>
                     <StatusBadge status={order.status} />
-                  </Link>
+                  </a>
                 ))}
               </div>
             )}
@@ -115,12 +115,12 @@ export default async function AccountPage() {
             {renewals.length > 0 && (
               <div className="card account-list">
                 {renewals.map(({ order, date }) => (
-                  <Link key={order.id} href={`/orders/${order.id}`} className="ledger-row">
+                  <a key={order.id} href={`/orders/${order.id}`} className="ledger-row">
                     <strong>{order.items.map((item) => item.productName).join(zh.common.listSep)}</strong>
                     <span className="muted">{order.orderNo}</span>
                     <span className="muted">{zh.shop.nextRenewal}</span>
                     <strong>{formatDay(date)}</strong>
-                  </Link>
+                  </a>
                 ))}
               </div>
             )}
@@ -137,14 +137,14 @@ export default async function AccountPage() {
             {tickets.length > 0 && (
               <div className="card account-list">
                 {tickets.map((ticket) => (
-                  <Link key={ticket.id} href={`/tickets/${ticket.id}`} className="ledger-row">
+                  <a key={ticket.id} href={`/tickets/${ticket.id}`} className="ledger-row">
                     <strong>{ticket.subject}</strong>
                     <span className="muted">
                       {ticket.order ? `${zh.shop.orderRef} ${ticket.order.orderNo}` : zh.ticket.categories[ticket.category as keyof typeof zh.ticket.categories]}
                     </span>
                     <span />
                     <StatusBadge status={ticket.status} kind="ticket" />
-                  </Link>
+                  </a>
                 ))}
               </div>
             )}

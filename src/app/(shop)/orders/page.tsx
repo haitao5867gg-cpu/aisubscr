@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccountFrame } from "@/components/AccountFrame";
 import { EmptyState } from "@/components/EmptyState";
@@ -110,7 +109,7 @@ export default async function OrdersPage({
           {orders.map((order) => {
             const renews = renewalDate(order);
             return (
-              <Link key={order.id} href={"/orders/" + order.id} className="ledger-row">
+              <a key={order.id} href={"/orders/" + order.id} className="ledger-row">
                 <span className="order-identity">
                   <strong>{order.orderNo}</strong>
                   <time className="muted" dateTime={order.createdAt.toISOString()}>{formatDay(order.createdAt)}</time>
@@ -123,7 +122,7 @@ export default async function OrdersPage({
                 </span>
                 <span>{formatRmb(order.totalCents)}</span>
                 <StatusBadge status={order.status} />
-              </Link>
+              </a>
             );
           })}
         </div>
