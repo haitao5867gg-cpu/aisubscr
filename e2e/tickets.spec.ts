@@ -23,6 +23,41 @@ async function register(page: import("@playwright/test").Page, email: string) {
   await expect(page).toHaveURL((url) => url.pathname === "/account");
 }
 
+test("a failed screenshot leaves earlier uploads available", async ({ page }) => {
+  await register(page, "upload-retry-" + Date.now() + "@example.com");
+  await page.goto("/tickets/new");
+  const title = page.getByRole("textbox", { name: "主题", exact: true });
+  const submit = page.getByRole("button", { name: "提交", exact: true });
+  await submit.click();
+  await expect(title).toBeFocused();
+  await expect(title).toHaveAttribute("aria-invalid", "true");
+  await title.fill("截图上传验证");
+  await page.getByLabel("问题描述").fill("保留上传成功的截图，并单独重试失败的截图。");
+
+  let uploads = 0;
+  const route = "**/api/uploads";
+  await page.route(route, (request) => {
+    uploads += 1;
+    if (uploads === 2) return request.fulfill({ status: 503, json: { error: "测试上传中断" } });
+    return request.continue();
+  });
+  const screenshots = page.getByLabel("截图", { exact: true });
+  const retryImage = { name: "retry.png", mimeType: "image/png", buffer: PNG };
+  await screenshots.setInputFiles([{ name: "first.png", mimeType: "image/png", buffer: PNG }, retryImage]);
+  await expect(page.getByText("测试上传中断", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "first.png", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "retry.png", exact: true })).toHaveCount(0);
+
+  await page.unroute(route);
+  await screenshots.setInputFiles(retryImage);
+  await expect(page.getByRole("link", { name: "retry.png", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "移除这张截图 · first.png", exact: true }).click();
+  await expect(page.getByRole("link", { name: "first.png", exact: true })).toHaveCount(0);
+  await submit.click();
+  await expect(page.getByRole("heading", { name: "截图上传验证", exact: true })).toBeVisible();
+  await expect(page.getByRole("img", { name: "工单截图" })).toHaveCount(1);
+});
+
 test("a customer opens a ticket and cannot read someone else's", async ({ page }) => {
   const email = `ticket-${Date.now()}@example.com`;
   const subject = `支付后没有看到订单 ${email}`;

@@ -62,6 +62,8 @@ export function ChangePasswordForm() {
         <label className="label" htmlFor="current-password">{zh.security.currentPassword}</label>
         <PasswordInput
           id="current-password"
+          name="current-password"
+          disabled={busy}
           className="input"
           autoComplete="current-password"
           required
@@ -73,6 +75,8 @@ export function ChangePasswordForm() {
         <label className="label" htmlFor="new-password">{zh.security.newPassword}</label>
         <PasswordInput
           id="new-password"
+          name="new-password"
+          disabled={busy}
           className="input"
           autoComplete="new-password"
           required
@@ -85,6 +89,8 @@ export function ChangePasswordForm() {
         <label className="label" htmlFor="confirm-password">{zh.security.confirmPassword}</label>
         <PasswordInput
           id="confirm-password"
+          name="confirm-password"
+          disabled={busy}
           className="input"
           autoComplete="new-password"
           required
