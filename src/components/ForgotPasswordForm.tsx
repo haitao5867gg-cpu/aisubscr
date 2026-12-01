@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDict } from "@/components/LocaleProvider";
+import { useClientReady } from "./useClientReady";
 import { accountReturnPath } from "@/lib/account-return";
 import { normalizeEmail } from "@/lib/email";
 import { PasswordInput } from "./PasswordInput";
@@ -16,6 +17,7 @@ function registerHref(email: string, next: string) {
 
 export function ForgotPasswordForm({ next }: { next: string }) {
   const t = useDict();
+  const ready = useClientReady();
   const router = useRouter();
   const redirectTimer = useRef<number | null>(null);
   const emailInput = useRef<HTMLInputElement>(null);
@@ -36,7 +38,7 @@ export function ForgotPasswordForm({ next }: { next: string }) {
 
   async function sendCode(event?: React.FormEvent) {
     event?.preventDefault();
-    if (loading || redirecting) return;
+    if (!ready || loading || redirecting) return;
     setError("");
     setInfo("");
     const requestedEmail = normalizeEmail(email);
@@ -85,7 +87,7 @@ export function ForgotPasswordForm({ next }: { next: string }) {
 
   async function reset(event: React.FormEvent) {
     event.preventDefault();
-    if (loading) return;
+    if (!ready || loading) return;
     setLoading(true);
     setError("");
     try {
@@ -121,7 +123,7 @@ export function ForgotPasswordForm({ next }: { next: string }) {
   if (step === "done") return <div className="alert alert-info" role="status">{info}</div>;
 
   return (
-    <form onSubmit={step === "request" ? sendCode : reset} noValidate aria-busy={loading} className="card stack auth-card">
+    <form method="post" onSubmit={step === "request" ? sendCode : reset} noValidate aria-busy={!ready || loading} className="card stack auth-card">
       <div>
         <label className="label" htmlFor="reset-email">{t.auth.email}</label>
         <input
@@ -177,7 +179,7 @@ export function ForgotPasswordForm({ next }: { next: string }) {
       )}
       {info && <div className="alert alert-info" role="status">{info}</div>}
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
-      <button className="btn btn-primary" disabled={loading || redirecting} type="submit">
+      <button className="btn btn-primary" disabled={!ready || loading || redirecting} type="submit">
         {loading ? t.common.loading : step === "request" ? t.auth.sendCode : t.auth.resetAction}
       </button>
       {step === "confirm" && (

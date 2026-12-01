@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState } from "react";
 import { useDict } from "@/components/LocaleProvider";
+import { useClientReady } from "./useClientReady";
 import { TICKET_CATEGORIES, type TicketCategory } from "@/lib/tickets";
 import { TicketAttachmentField, type TicketUpload } from "./TicketAttachmentField";
 
@@ -13,6 +14,7 @@ export function TicketForm({
   orders?: { id: string; orderNo: string }[];
 }) {
   const t = useDict();
+  const ready = useClientReady();
   const errorId = useId();
   const subjectInput = useRef<HTMLInputElement>(null);
   const bodyInput = useRef<HTMLTextAreaElement>(null);
@@ -29,7 +31,7 @@ export function TicketForm({
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (!ready || busy) return;
     setError("");
     setInvalidField(null);
     const title = subject.trim();
@@ -73,7 +75,7 @@ export function TicketForm({
   }
 
   return (
-    <form className="card stack form-card" noValidate aria-busy={busy} onSubmit={submit}>
+    <form method="post" className="card stack form-card" noValidate aria-busy={!ready || busy} onSubmit={submit}>
       <h2>{t.order.createTicket}</h2>
       <div>
         <label className="label" htmlFor="ticket-subject">{t.ticket.subject}</label>
@@ -123,13 +125,13 @@ export function TicketForm({
       <TicketAttachmentField
         inputId="ticket-files"
         items={attachments}
-        disabled={saving}
+        disabled={!ready || saving}
         uploading={uploading}
         onChange={setAttachments}
         onUploadingChange={setUploading}
       />
       {error && <div id={errorId} className="alert alert-danger" role="alert">{error}</div>}
-      <button className="btn btn-primary" disabled={busy} type="submit">
+      <button className="btn btn-primary" disabled={!ready || busy} type="submit">
         {saving ? t.common.loading : t.common.submit}
       </button>
     </form>

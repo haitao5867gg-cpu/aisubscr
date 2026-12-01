@@ -1,11 +1,16 @@
 import { expect, test } from "@playwright/test";
 
-test("registration highlights the field to correct and can reveal the password", async ({ page }) => {
+test("registration waits for client code and highlights the field to correct", async ({ page, request }) => {
+  const html = await (await request.get("/register")).text();
+  expect(html.match(/<form\b[^>]*>/)?.[0]).toContain('method="post"');
+  expect(html.match(/<button\b[^>]*type="submit"[^>]*>/)?.[0]).toContain("disabled");
+
   await page.goto("/register");
   const submit = page.getByRole("button", { name: "注册账号" });
   const email = page.getByLabel("邮箱", { exact: true });
   const password = page.getByLabel("密码", { exact: true });
 
+  await expect(submit).toBeEnabled();
   await submit.click();
   await expect(email).toBeFocused();
   await expect(email).toHaveAttribute("aria-invalid", "true");

@@ -3,10 +3,12 @@
 import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDict } from "@/components/LocaleProvider";
+import { useClientReady } from "./useClientReady";
 import { normalizeEmail } from "@/lib/email";
 
 export function ChangeEmailForm({ currentEmail }: { currentEmail: string }) {
   const t = useDict();
+  const ready = useClientReady();
   const router = useRouter();
   const errorId = useId();
   const emailInput = useRef<HTMLInputElement>(null);
@@ -20,7 +22,7 @@ export function ChangeEmailForm({ currentEmail }: { currentEmail: string }) {
   const [busy, setBusy] = useState(false);
 
   async function sendCode() {
-    if (busy) return;
+    if (!ready || busy) return;
     setError("");
     setInvalidField(null);
     setMessage("");
@@ -58,7 +60,7 @@ export function ChangeEmailForm({ currentEmail }: { currentEmail: string }) {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (!ready || busy) return;
     if (!pendingEmail) {
       await sendCode();
       return;
@@ -107,7 +109,7 @@ export function ChangeEmailForm({ currentEmail }: { currentEmail: string }) {
   }
 
   return (
-    <form className="card stack form-card" noValidate aria-busy={busy} onSubmit={submit}>
+    <form method="post" className="card stack form-card" noValidate aria-busy={!ready || busy} onSubmit={submit}>
       <h2>{t.security.changeEmail}</h2>
       <p className="muted" style={{ margin: 0 }}>{t.security.changeEmailLead}</p>
       <p className="muted" style={{ margin: 0 }}>{t.security.currentEmail} {currentEmail}</p>
@@ -156,7 +158,7 @@ export function ChangeEmailForm({ currentEmail }: { currentEmail: string }) {
       )}
       {error && <div id={errorId} className="alert alert-danger" role="alert">{error}</div>}
       {message && <div className="alert alert-info" role="status">{message}</div>}
-      <button className="btn btn-primary" type="submit" disabled={busy}>
+      <button className="btn btn-primary" type="submit" disabled={!ready || busy}>
         {busy ? t.common.loading : pendingEmail ? t.security.confirmEmail : t.security.sendEmailCode}
       </button>
       {pendingEmail && (

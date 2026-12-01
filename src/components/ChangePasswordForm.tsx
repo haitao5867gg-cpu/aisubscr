@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { useDict } from "@/components/LocaleProvider";
+import { useClientReady } from "./useClientReady";
 import { PasswordInput } from "./PasswordInput";
 
 export function ChangePasswordForm() {
   const zh = useDict();
+  const ready = useClientReady();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -15,11 +17,14 @@ export function ChangePasswordForm() {
 
   return (
     <form
+      method="post"
+      aria-busy={!ready || busy}
       className="card stack"
       style={{ padding: "1.25rem" }}
       noValidate
       onSubmit={async (event) => {
         event.preventDefault();
+        if (!ready || busy) return;
         setError("");
         setMessage("");
         if (!currentPassword || !newPassword) {
@@ -100,7 +105,7 @@ export function ChangePasswordForm() {
       </div>
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
       {message && <div className="alert alert-info" role="status">{message}</div>}
-      <button className="btn btn-primary" type="submit" disabled={busy}>
+      <button className="btn btn-primary" type="submit" disabled={!ready || busy}>
         {busy ? zh.common.loading : zh.security.changePassword}
       </button>
     </form>
