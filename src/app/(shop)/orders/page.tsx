@@ -3,11 +3,13 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccountFrame } from "@/components/AccountFrame";
 import { EmptyState } from "@/components/EmptyState";
+import { PaginationControls } from "@/components/PaginationControls";
 import { ShopSearchForm } from "@/components/ShopSearchForm";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
 import { prisma } from "@/lib/db";
+import { parseListPage } from "@/lib/list-page";
 import { formatRmb } from "@/lib/money";
 import { expireDueOrders } from "@/lib/order-expiry";
 import { formatDay, renewalDate } from "@/lib/renewal";
@@ -47,7 +49,7 @@ export default async function OrdersPage({
     { id: "closed", label: t.storefront.orderClosed, statuses: ["EXPIRED", "CANCELLED"] },
   ];
   const group = groups.find((item) => item.id === params.status) ?? groups[0];
-  const page = typeof params.page === "string" && /^[1-9]\d{0,4}$/.test(params.page) ? Number(params.page) : 1;
+  const page = parseListPage(params.page);
   const filtered = Boolean(query) || group.id !== "all";
   if (!session.isLoggedIn || !session.userId) {
     redirect("/login?next=" + encodeURIComponent(ordersHref(query, group.id, page)));
@@ -126,13 +128,13 @@ export default async function OrdersPage({
           })}
         </div>
       )}
-      {(page > 1 || hasNext) && (
-        <nav className="order-pages" aria-label={t.storefront.orderPagination}>
-          {page > 1 && <a className="btn btn-secondary" href={ordersHref(query, group.id, page - 1)}>{t.storefront.previousPage}</a>}
-          <span className="muted" aria-current="page">{t.storefront.pageNumber.replace("{n}", String(page))}</span>
-          {hasNext && <a className="btn btn-secondary" href={ordersHref(query, group.id, page + 1)}>{t.storefront.nextPage}</a>}
-        </nav>
-      )}
+      <PaginationControls
+        label={t.storefront.orderPagination}
+        labels={t.storefront}
+        page={page}
+        previousHref={page > 1 ? ordersHref(query, group.id, page - 1) : undefined}
+        nextHref={hasNext ? ordersHref(query, group.id, page + 1) : undefined}
+      />
     </AccountFrame>
   );
 }

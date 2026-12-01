@@ -587,7 +587,7 @@
 .order-tools { flex-wrap: wrap; }
 .order-identity { display: grid; gap: .1rem; }
 .order-identity time { font-size: .85rem; }
-.order-pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .55rem; }
+.list-pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .55rem; }
 .mobile-account-link { display: none; }
 @media (max-width: 720px) {
   .storefront .account-list .ledger-row {
@@ -611,3 +611,5 @@
 .account-start { padding: clamp(1.2rem, 3vw, 2rem); }
 .account-start h2 { font-size: 1.18rem; margin: 0 0 .4rem; }
 .account-start p { margin: 0 0 1rem; }
+
+.store-catalog .list-pages { margin-top: 1.1rem; }
