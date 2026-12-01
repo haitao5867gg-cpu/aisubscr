@@ -1,11 +1,16 @@
 import { expect, test } from "@playwright/test";
 
-test("registration highlights the field to correct and can reveal the password", async ({ page }) => {
+test("registration waits for client code and highlights the field to correct", async ({ page, request }) => {
+  const html = await (await request.get("/register")).text();
+  expect(html.match(/<form\b[^>]*>/)?.[0]).toContain('method="post"');
+  expect(html.match(/<button\b[^>]*type="submit"[^>]*>/)?.[0]).toContain("disabled");
+
   await page.goto("/register");
   const submit = page.getByRole("button", { name: "注册账号" });
   const email = page.getByLabel("邮箱", { exact: true });
   const password = page.getByLabel("密码", { exact: true });
 
+  await expect(submit).toBeEnabled();
   await submit.click();
   await expect(email).toBeFocused();
   await expect(email).toHaveAttribute("aria-invalid", "true");
@@ -125,4 +130,15 @@ test("email changes keep each verification code bound to the chosen address", as
   await page.getByRole("button", { name: "确认更换邮箱", exact: true }).click();
   await expect(code).toBeFocused();
   await expect(code).toHaveAttribute("aria-invalid", "true");
+});
+
+test("the storefront guide links to the customer journey", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("main").getByRole("link", { name: /^商城使用指南/ }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/help/getting-started");
+  const steps = page.getByRole("list", { name: "商城使用指南", exact: true });
+  await expect(steps.getByRole("listitem")).toHaveCount(4);
+  await expect(steps.getByRole("link", { name: "注册账号", exact: true })).toBeVisible();
+  await steps.getByRole("link", { name: "我的订单", exact: true }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/login" && url.searchParams.get("next") === "/orders");
 });

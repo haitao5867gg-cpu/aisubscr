@@ -3,10 +3,12 @@
 import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDict } from "@/components/LocaleProvider";
+import { useClientReady } from "./useClientReady";
 import { TicketAttachmentField, type TicketUpload } from "./TicketAttachmentField";
 
 export function TicketReplyForm({ ticketId, admin = false }: { ticketId: string; admin?: boolean }) {
   const t = useDict();
+  const ready = useClientReady();
   const router = useRouter();
   const hintId = useId();
   const errorId = useId();
@@ -24,7 +26,7 @@ export function TicketReplyForm({ ticketId, admin = false }: { ticketId: string;
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (!ready || busy) return;
     setError("");
     setInvalidBody(false);
     const reply = body.trim();
@@ -63,7 +65,7 @@ export function TicketReplyForm({ ticketId, admin = false }: { ticketId: string;
   }
 
   return (
-    <form className="stack" noValidate aria-busy={busy} onSubmit={submit}>
+    <form method="post" className="stack" noValidate aria-busy={!ready || busy} onSubmit={submit}>
       <label className="label" htmlFor={fieldId}>{admin && internal ? t.ticket.internal : t.ticket.reply}</label>
       <textarea
         id={fieldId}
@@ -87,13 +89,13 @@ export function TicketReplyForm({ ticketId, admin = false }: { ticketId: string;
       <TicketAttachmentField
         inputId={fieldId + "-files"}
         items={attachments}
-        disabled={sending}
+        disabled={!ready || sending}
         uploading={uploading}
         onChange={setAttachments}
         onUploadingChange={setUploading}
       />
       {error && <div id={errorId} className="alert alert-danger" role="alert">{error}</div>}
-      <button className="btn btn-primary" disabled={busy} type="submit">
+      <button className="btn btn-primary" disabled={!ready || busy} type="submit">
         {sending ? t.common.loading : admin && internal ? t.ticket.internal : t.ticket.reply}
       </button>
     </form>

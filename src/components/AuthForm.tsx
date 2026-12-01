@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useDict } from "@/components/LocaleProvider";
+import { useClientReady } from "./useClientReady";
 import { accountReturnPath } from "@/lib/account-return";
 import { PasswordInput } from "./PasswordInput";
 
@@ -19,6 +20,7 @@ export function AuthForm({
   initialEmail?: string;
 }) {
   const t = useDict();
+  const ready = useClientReady();
   const errorId = useId();
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -46,7 +48,7 @@ export function AuthForm({
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
-    if (loading) return;
+    if (!ready || loading) return;
     setError(null);
     const trimmed = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
@@ -94,7 +96,7 @@ export function AuthForm({
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate aria-busy={loading} className="card stack auth-card">
+    <form method="post" onSubmit={onSubmit} noValidate aria-busy={!ready || loading} className="card stack auth-card">
       {mode === "register" && (
         <div>
           <label className="label" htmlFor="auth-name">{t.auth.nicknameOptional}</label>
@@ -158,7 +160,7 @@ export function AuthForm({
         </div>
       )}
       {error && <div id={errorId} className="alert alert-danger" role="alert">{error.message}</div>}
-      <button className="btn btn-primary" disabled={loading} type="submit">
+      <button className="btn btn-primary" disabled={!ready || loading} type="submit">
         {loading ? t.common.loading : mode === "login" ? t.auth.loginTitle : t.auth.registerTitle}
       </button>
     </form>

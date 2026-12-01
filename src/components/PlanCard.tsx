@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { formatRmb } from "@/lib/money";
 import type { Dict } from "@/i18n";
 import { inStock } from "@/lib/catalog";
@@ -47,13 +46,13 @@ export function PlanCard({
             <strong>{formatRmb(product.priceCents)}</strong>
             {product.isSubscription && <span>{t.shop.perMonth}</span>}
           </p>
-          <Link
+          <a
             href={"/products/" + product.id}
             className="btn btn-secondary"
             aria-label={t.storefront.details + " · " + product.name}
           >
             {t.storefront.details}
-          </Link>
+          </a>
         </div>
       </div>
     </article>

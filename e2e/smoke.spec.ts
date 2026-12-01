@@ -1,11 +1,10 @@
+import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
 
-let octet = 20;
-
 test.beforeEach(async ({ page }, info) => {
-  octet += 1;
-  const host = (Date.now() + octet * 13 + info.retry * 40) % 200 + 20;
-  await page.setExtraHTTPHeaders({ "x-real-ip": `198.51.100.${host}` });
+  const bytes = createHash("sha256").update(info.title).digest();
+  const host = (bytes[1] + info.retry) % 254 + 1;
+  await page.setExtraHTTPHeaders({ "x-real-ip": `198.18.${bytes[0]}.${host}` });
 });
 
 test("home, health, plans redirect, structured data, and unknown paths", async ({ page, request }) => {

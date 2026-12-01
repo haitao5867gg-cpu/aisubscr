@@ -636,3 +636,12 @@
 @media (prefers-reduced-motion: reduce) {
   .store-loading-indicator { animation: none; }
 }
+
+.guide-flow { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.guide-step { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; padding: clamp(1rem, 2.8vw, 1.5rem); }
+.guide-step h2 { font-size: 1.12rem; margin: .75rem 0 .4rem; }
+.guide-step p { color: var(--muted); margin: 0 0 1rem; }
+.guide-step .btn { margin-top: auto; }
+@media (max-width: 700px) {
+  .guide-flow { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+}

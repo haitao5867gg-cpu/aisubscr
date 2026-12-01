@@ -29,7 +29,7 @@ export default async function HomePage() {
   const origin = siteUrl();
   const links: { href: string; icon: ShopIconName; title: string; description: string }[] = [
     { href: "/orders", icon: "order", title: t.nav.orders, description: t.storefront.ordersLead },
-    { href: "/blog", icon: "book", title: t.home.ctaBlog, description: t.storefront.guideLead },
+    { href: "/help/getting-started", icon: "book", title: t.storefront.guideTitle, description: t.storefront.guideLead },
     { href: "/help", icon: "help", title: t.help.title, description: t.storefront.helpLead },
   ];
 

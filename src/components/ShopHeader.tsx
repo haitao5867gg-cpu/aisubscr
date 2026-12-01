@@ -32,7 +32,7 @@ export function ShopHeader({
     { href: "/", label: t.nav.home, active: path === "/" },
     { href: "/products", label: t.nav.products, active: path.startsWith("/products") },
     { href: "/orders", label: t.nav.orders, active: path.startsWith("/orders") },
-    { href: "/help", label: t.help.title, active: path === "/help" || path === "/contact" || path.startsWith("/blog") },
+    { href: "/help", label: t.help.title, active: path === "/help" || path.startsWith("/help/") || path === "/contact" || path.startsWith("/blog") },
   ];
 
   return (
