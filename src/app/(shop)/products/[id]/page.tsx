@@ -1,90 +1,90 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { JsonLd } from "@/components/JsonLd";
+import { ProductArtwork } from "@/components/ProductArtwork";
+import { PurchasePanel } from "@/components/PurchasePanel";
+import { ShopIcon } from "@/components/ShopIcon";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
-import { getSession } from "@/lib/session";
-import { JsonLd } from "@/components/JsonLd";
-import { PurchasePanel } from "@/components/PurchasePanel";
-import { pageMeta, productJsonLd } from "@/lib/seo";
-import { siteUrl } from "@/lib/site";
+import { inStock } from "@/lib/catalog";
 import { getActiveProduct, getPublicSettings } from "@/lib/public-content";
+import { pageMeta, productJsonLd } from "@/lib/seo";
+import { getSession } from "@/lib/session";
+import { siteUrl } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
-  const [product, t] = await Promise.all([
-    getActiveProduct(id),
-    getLocale().then((locale) => getDict(locale)),
-  ]);
-  const description = product?.description?.replace(/\s+/g, " ").slice(0, 160) || t.seo.productFallback;
+  const [product, t] = await Promise.all([getActiveProduct(id), getLocale().then(getDict)]);
   return pageMeta({
     title: product?.name || t.seo.productsTitle,
-    description,
-    path: `/products/${id}`,
+    description: product?.description.replace(/\s+/g, " ").slice(0, 160) || t.seo.productFallback,
+    path: "/products/" + id,
   });
 }
 
 export default async function ProductDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const zh = getDict(await getLocale());
   const { id } = await params;
-  const [product, session, settings] = await Promise.all([
-    getActiveProduct(id),
-    getSession(),
-    getPublicSettings(),
+  const [t, product, session, settings] = await Promise.all([
+    getLocale().then(getDict), getActiveProduct(id), getSession(), getPublicSettings(),
   ]);
   if (!product) notFound();
-  const productUrl = `${siteUrl()}/products/${product.id}`;
+  const available = inStock(product);
 
   return (
-    <>
+    <div>
       <JsonLd
         data={productJsonLd({
           name: product.name,
           description: product.description,
           sku: product.id,
           priceCents: product.priceCents,
-          url: productUrl,
+          url: siteUrl() + "/products/" + product.id,
           image: product.imageUrl,
-          inStock: product.stock === null || product.stock > 0,
-          brand: settings?.siteName || zh.siteName,
+          inStock: available,
+          brand: settings?.siteName || t.siteName,
         })}
       />
-    <div className="detail-grid">
-      <PurchasePanel
-        productId={product.id}
-        priceCents={product.priceCents}
-        isSubscription={product.isSubscription}
-        loggedIn={Boolean(session.isLoggedIn)}
-        inStock={product.stock === null || product.stock > 0}
-      />
-      <div className="detail-main stack">
-        <div>
-          <p className="eyebrow">{zh.product.detail}</p>
-          <h1 className="page-title">{product.name}</h1>
-          {product.imageUrl && (
-            // Same-site uploads, or the configured R2 public host. CSP img-src lists that origin.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={product.imageUrl}
-              alt={product.name}
-              width={960}
-              height={540}
-              className="product-photo"
-            />
-          )}
-          <p style={{ whiteSpace: "pre-wrap", marginTop: 0 }}>{product.description}</p>
+      <p className="store-breadcrumb">
+        <Link href="/products">{t.storefront.catalogTitle}</Link>
+        <span aria-hidden="true">/</span>
+        <span>{t.product.detail}</span>
+      </p>
+      <div className="detail-grid store-detail">
+        <div className="detail-main stack">
+          <article className="card detail-product">
+            <ProductArtwork imageUrl={product.imageUrl} isSubscription={product.isSubscription} />
+            <div className="detail-product-copy">
+              <div className="plan-meta">
+                <span>{product.isSubscription ? t.storefront.subscription : t.storefront.oneTime}</span>
+                <span className={available ? "plan-stock" : "plan-stock unavailable"}>
+                  {available ? t.storefront.available : t.storefront.soldOut}
+                </span>
+              </div>
+              <h1 className="page-title">{product.name}</h1>
+              <h2>{t.storefront.productInfo}</h2>
+              <p>{product.description}</p>
+            </div>
+          </article>
+          <div className="card detail-service">
+            <span className="service-icon"><ShopIcon name="help" /></span>
+            <div>
+              <h2>{t.help.title}</h2>
+              <p>{t.storefront.helpLead}</p>
+            </div>
+            <Link href="/help" className="btn btn-secondary">{t.help.title}</Link>
+          </div>
         </div>
-        <section className="card" style={{ padding: "1.15rem 1.25rem" }}>
-          <h2 style={{ margin: "0 0 0.4rem", fontSize: "1.05rem" }}>{zh.shop.includes}</h2>
-          <ul className="plain-list">
-            <li>{product.isSubscription ? zh.shop.periodHint : zh.shop.qtyHint}</li>
-            <li>{product.isSubscription ? zh.shop.renewHint : zh.shop.renewSkip}</li>
-            <li>{zh.payment.mockNote}</li>
-          </ul>
-        </section>
+        <PurchasePanel
+          productId={product.id}
+          priceCents={product.priceCents}
+          isSubscription={product.isSubscription}
+          loggedIn={Boolean(session.isLoggedIn)}
+          inStock={available}
+        />
       </div>
     </div>
-    </>
   );
 }

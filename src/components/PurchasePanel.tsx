@@ -30,7 +30,8 @@ export function PurchasePanel({
   const total = priceCents * qty;
 
   return (
-    <aside className="card purchase-panel stack">
+    <aside className="card purchase-panel stack" aria-labelledby="purchase-panel-title">
+      <h2 className="purchase-heading" id="purchase-panel-title">{zh.storefront.purchaseInfo}</h2>
       <div>
         <div className="muted" style={{ fontSize: "0.85rem" }}>
           {zh.product.price}

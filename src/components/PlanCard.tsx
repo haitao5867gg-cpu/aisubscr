@@ -2,6 +2,7 @@ import Link from "next/link";
 import { formatRmb } from "@/lib/money";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
+import { ProductArtwork } from "./ProductArtwork";
 
 export async function PlanCard({
   product,
@@ -13,39 +14,38 @@ export async function PlanCard({
     priceCents: number;
     isSubscription: boolean;
     stock?: number | null;
+    imageUrl?: string | null;
   };
 }) {
-  const zh = getDict(await getLocale());
+  const t = getDict(await getLocale());
+  const outOfStock = product.stock === 0;
+
   return (
-    <article className={`card plan-card ${product.isSubscription ? "renewable" : ""}`}>
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <h2 style={{ margin: 0, fontSize: "1.05rem" }}>{product.name}</h2>
-        <span className={`badge ${product.stock === 0 ? "badge-example" : product.isSubscription ? "badge-mock" : "badge-example"}`}>
-          {product.stock === 0 ? zh.shop.outOfStock : product.isSubscription ? zh.product.subscription : zh.shop.oneTime}
-        </span>
-      </div>
-      <div>
-        <div className="plan-price">{formatRmb(product.priceCents)}</div>
-        <div className="muted" style={{ fontSize: "0.85rem" }}>
-          {product.isSubscription ? zh.shop.perMonth : zh.shop.oneTime}
+    <article className="card plan-card">
+      <ProductArtwork imageUrl={product.imageUrl} isSubscription={product.isSubscription} />
+      <div className="plan-body">
+        <div className="plan-meta">
+          <span>{product.isSubscription ? t.storefront.subscription : t.storefront.oneTime}</span>
+          <span className={outOfStock ? "plan-stock unavailable" : "plan-stock"}>
+            {outOfStock ? t.storefront.soldOut : t.storefront.available}
+          </span>
+        </div>
+        <h3>{product.name}</h3>
+        <p className="plan-description">{product.description}</p>
+        <div className="plan-actions">
+          <p className="plan-card-price">
+            <strong>{formatRmb(product.priceCents)}</strong>
+            {product.isSubscription && <span>{t.shop.perMonth}</span>}
+          </p>
+          <Link
+            href={"/products/" + product.id}
+            className="btn btn-secondary"
+            aria-label={t.storefront.details + " · " + product.name}
+          >
+            {t.storefront.details}
+          </Link>
         </div>
       </div>
-      <p className="muted" style={{ margin: 0, fontSize: "0.92rem" }}>
-        {product.description}
-      </p>
-      <dl className="plan-facts">
-        <div>
-          <dt>{zh.shop.billing}</dt>
-          <dd>{product.isSubscription ? zh.shop.monthly : zh.shop.oneTime}</dd>
-        </div>
-        <div>
-          <dt>{zh.shop.renewal}</dt>
-          <dd>{product.isSubscription ? zh.shop.renewIncluded : zh.shop.renewSkip}</dd>
-        </div>
-      </dl>
-      <Link href={`/products/${product.id}`} className={product.isSubscription ? "btn btn-primary" : "btn btn-secondary"}>
-        {zh.shop.choosePlan}
-      </Link>
     </article>
   );
 }

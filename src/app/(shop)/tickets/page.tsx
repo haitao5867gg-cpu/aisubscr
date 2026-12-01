@@ -33,16 +33,16 @@ export default async function TicketsPage() {
   });
   return (
     <AccountFrame current="tickets">
-      <div className="row" style={{ justifyContent: "space-between" }}>
+      <header className="store-page-intro account-welcome account-intro-action">
         <div>
           <h1 className="page-title">{zh.ticket.title}</h1>
-          <p className="page-desc">{zh.ticket.lead}</p>
+          <p className="page-desc">{zh.storefront.ticketLead}</p>
         </div>
         <Link href="/tickets/new" className="btn btn-primary">{zh.ticket.newTicket}</Link>
-      </div>
-      {!tickets.length && <EmptyState title={zh.shop.noTickets} href="/tickets/new" action={zh.ticket.newTicket} />}
+      </header>
+      {!tickets.length && <EmptyState title={zh.shop.noTickets} />}
       {tickets.length > 0 && (
-        <div className="card">
+        <div className="card account-list">
           {tickets.map((ticket) => (
             <Link key={ticket.id} href={`/tickets/${ticket.id}`} className="ledger-row">
               <strong>{ticket.subject}</strong>

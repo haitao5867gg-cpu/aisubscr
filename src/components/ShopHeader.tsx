@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useDict } from "@/components/LocaleProvider";
 import { LogoutButton } from "./LogoutButton";
 import { ThemeToggle } from "./ThemeToggle";
 import { LanguageSwitch } from "./LanguageSwitch";
+import { ShopIcon } from "./ShopIcon";
 
 export function ShopHeader({
   siteName,
@@ -21,100 +22,100 @@ export function ShopHeader({
   isAdmin: boolean;
   displayName?: string | null;
 }) {
-  const zh = useDict();
+  const t = useDict();
   const path = usePathname() || "/";
   const [open, setOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
   useEffect(() => setOpen(false), [path]);
 
   const links = [
-    { href: "/", label: zh.nav.home, on: path === "/" },
-    { href: "/products", label: zh.shop.navPlans, on: path.startsWith("/products") },
-    { href: "/cart", label: zh.nav.cart, on: path.startsWith("/cart"), count: cartCount },
+    { href: "/", label: t.nav.home, active: path === "/" },
+    { href: "/products", label: t.nav.products, active: path.startsWith("/products") },
+    { href: "/orders", label: t.nav.orders, active: path.startsWith("/orders") },
+    { href: "/help", label: t.help.title, active: path === "/help" || path === "/contact" || path.startsWith("/blog") },
   ];
-  const accountHref = loggedIn ? "/account" : "/login?next=/account";
 
   return (
-    <header className="site-header">
+    <header
+      className="site-header store-header"
+      onKeyDown={(event) => {
+        if (open && event.key === "Escape") {
+          setOpen(false);
+          menuButton.current?.focus();
+        }
+      }}
+    >
       <div className="container header-bar">
-        <Link href="/" className="brand">
-          <span className="brand-mark" aria-hidden>
-            A
-          </span>
-          {siteName}
+        <Link href="/" className="brand store-brand" onClick={() => setOpen(false)}>
+          <span className="brand-mark" aria-hidden="true">A</span>
+          <span className="brand-name">{siteName}</span>
         </Link>
-        <nav className="header-nav" aria-label={zh.common.primaryNav}>
+        <nav className="header-nav" aria-label={t.common.primaryNav}>
           {links.map((link) => (
-            <Link key={link.href} href={link.href} className={`nav-link ${link.on ? "active" : ""}`}>
+            <Link key={link.href} href={link.href} className="nav-link" aria-current={link.active ? "page" : undefined}>
               {link.label}
-              {link.count ? <span className="count-pill">{link.count}</span> : null}
             </Link>
           ))}
         </nav>
         <div className="header-spacer" />
         <div className="header-tools">
-          <Link href="/blog" className={`nav-quiet desk-only ${path.startsWith("/blog") ? "active" : ""}`}>
-            {zh.nav.blog}
+          <div className="header-preferences desk-only">
+            <LanguageSwitch />
+            <ThemeToggle />
+          </div>
+          <Link href="/cart" className="header-icon-link" aria-label={t.nav.cart} title={t.nav.cart} aria-current={path === "/cart" ? "page" : undefined}>
+            <ShopIcon name="bag" />
+            {cartCount > 0 && <span className="count-pill" aria-hidden="true">{cartCount}</span>}
           </Link>
-          <Link href={accountHref} className={`nav-link desk-only ${path.startsWith("/account") ? "active" : ""}`}>
-            {zh.nav.account}
-          </Link>
-          {isAdmin && (
-            <Link href="/admin" className={`nav-link desk-only ${path.startsWith("/admin") ? "active" : ""}`}>
-              {zh.nav.admin}
-            </Link>
-          )}
-          <LanguageSwitch />
-          <ThemeToggle />
           {loggedIn ? (
             <>
-              {displayName && <span className="muted desk-only name-clip">{displayName}</span>}
-              <span className="desk-only">
-                <LogoutButton compact />
-              </span>
+              <Link href="/account" className="btn btn-secondary header-account desk-only" title={displayName ?? undefined} aria-current={path.startsWith("/account") ? "page" : undefined}>
+                <ShopIcon name="account" /> {t.nav.account}
+              </Link>
+              {isAdmin && <Link href="/admin" className="nav-link desk-only">{t.nav.admin}</Link>}
+              <span className="desk-only"><LogoutButton compact /></span>
             </>
           ) : (
             <>
-              <Link href="/login" className="nav-link desk-only">
-                {zh.nav.login}
-              </Link>
-              <Link href="/register" className="btn btn-primary desk-only">
-                {zh.nav.register}
-              </Link>
+              <Link href="/login" className="nav-link desk-only" aria-current={path === "/login" ? "page" : undefined}>{t.nav.login}</Link>
+              <Link href="/register" className="btn btn-primary header-account desk-only">{t.nav.register}</Link>
             </>
           )}
           <button
             type="button"
             className="btn btn-ghost menu-btn"
+            ref={menuButton}
             aria-expanded={open}
-            aria-label={zh.common.menu}
+            aria-controls={open ? "store-navigation" : undefined}
+            aria-label={open ? t.common.close : t.common.menu}
             onClick={() => setOpen((value) => !value)}
           >
-            {zh.common.menu}
+            <ShopIcon name={open ? "close" : "menu"} />
           </button>
         </div>
       </div>
       {open && (
-        <div className="mobile-drawer">
+        <nav id="store-navigation" className="mobile-drawer" aria-label={t.common.primaryNav}>
           {links.map((link) => (
-            <Link key={link.href} href={link.href}>
-              {link.label}
-              {link.count ? ` (${link.count})` : ""}
-            </Link>
+            <Link key={link.href} href={link.href} aria-current={link.active ? "page" : undefined} onClick={() => setOpen(false)}>{link.label}</Link>
           ))}
-          <Link href="/blog">{zh.nav.blog}</Link>
-          <Link href={accountHref}>{zh.nav.account}</Link>
-          {isAdmin && <Link href="/admin">{zh.nav.admin}</Link>}
           {loggedIn ? (
-            <LogoutButton />
+            <>
+              <Link href="/account" onClick={() => setOpen(false)}>{t.nav.account}</Link>
+              {isAdmin && <Link href="/admin" onClick={() => setOpen(false)}>{t.nav.admin}</Link>}
+              <LogoutButton />
+            </>
           ) : (
             <>
-              <Link href="/login">{zh.nav.login}</Link>
-              <Link href="/register" className="btn btn-primary">
-                {zh.nav.register}
-              </Link>
+              <Link href="/login" onClick={() => setOpen(false)}>{t.nav.login}</Link>
+              <Link href="/register" className="btn btn-primary" onClick={() => setOpen(false)}>{t.nav.register}</Link>
             </>
           )}
-        </div>
+          <div className="drawer-preferences">
+            <LanguageSwitch />
+            <ThemeToggle />
+          </div>
+        </nav>
       )}
     </header>
   );

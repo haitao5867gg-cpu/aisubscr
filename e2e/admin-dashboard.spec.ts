@@ -36,7 +36,7 @@ test("dashboard shows paid revenue, the funnel, and a low-stock product", async 
   const viewed = page.waitForResponse((res) => res.url().includes("/api/analytics/collect") && res.request().method() === "POST");
   await page.goto("/");
   await viewed;
-  await page.getByRole("link", { name: "选择此方案" }).first().click();
+  await page.getByRole("link", { name: /查看详情 · / }).first().click();
   await page.getByRole("button", { name: "加入结算" }).click();
   await expect(page).toHaveURL(/\/cart$/);
   await page.getByRole("button", { name: "提交订单" }).click();

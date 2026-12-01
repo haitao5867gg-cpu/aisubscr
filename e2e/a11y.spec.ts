@@ -25,7 +25,7 @@ async function audit(page: Page, path: string, width: number) {
   expect(summary, `${path} @ ${width}px`).toEqual([]);
 }
 
-const publicPages = ["/help", "/contact", "/forgot-password", "/privacy", "/terms", "/refund"];
+const publicPages = ["/", "/products", "/login", "/register", "/help", "/contact", "/forgot-password", "/privacy", "/terms", "/refund"];
 const accountPages = ["/account", "/account/security", "/tickets", "/tickets/new"];
 const adminPages = [
   "/admin",
