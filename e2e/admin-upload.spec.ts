@@ -18,7 +18,7 @@ test("an admin upload is served immediately", async ({ page }) => {
   await page.getByLabel("邮箱").fill("e2e-admin@example.com");
   await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");
   await page.getByRole("button", { name: "登录" }).click();
-  await expect(page).toHaveURL(/\/admin\/products$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/admin/products");
 
   await page.locator("#new-file").setInputFiles({ name: "pixel.png", mimeType: "image/png", buffer: PNG });
   await expect(page.locator("#new-image")).toHaveValue(/^\/uploads\/products\/[0-9a-f-]+\.webp$/, { timeout: 20_000 });

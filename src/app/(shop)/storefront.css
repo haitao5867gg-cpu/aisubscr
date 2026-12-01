@@ -580,3 +580,19 @@
   color: var(--danger);
   font-size: .875rem;
 }
+
+.catalog-results { flex-wrap: wrap; }
+.catalog-sorts { margin-inline-start: auto; }
+.catalog-sorts a { font-size: .875rem; }
+.order-tools { flex-wrap: wrap; }
+.order-identity { display: grid; gap: .1rem; }
+.order-identity time { font-size: .85rem; }
+.order-pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .55rem; }
+.mobile-account-link { display: none; }
+@media (max-width: 980px) {
+  .storefront .mobile-account-link { display: grid; }
+  .store-header .store-brand { flex: 0 1 auto; min-width: 0; }
+}
+@media (max-width: 580px) {
+  .catalog-sorts { margin-inline-start: 0; }
+}

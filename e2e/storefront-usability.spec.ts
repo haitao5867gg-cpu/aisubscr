@@ -69,16 +69,16 @@ test("logout can be retried after a network failure", async ({ page }) => {
   await page.getByLabel("邮箱", { exact: true }).fill("logout-retry-" + Date.now() + "@example.com");
   await page.getByLabel("密码", { exact: true }).fill("secret12");
   await page.getByRole("button", { name: "注册账号" }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/account");
 
   const route = "**/api/auth/logout";
   const logout = page.getByRole("button", { name: "退出", exact: true });
   await page.route(route, (request) => request.abort());
   await logout.click();
   await expect(page.locator("header").getByRole("alert")).toBeVisible();
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/account");
 
   await page.unroute(route);
   await logout.click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/");
 });

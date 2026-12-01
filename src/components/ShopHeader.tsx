@@ -67,6 +67,15 @@ export function ShopHeader({
             <ShopIcon name="bag" />
             {cartCount > 0 && <span className="count-pill" aria-hidden="true">{cartCount}</span>}
           </Link>
+          <Link
+            href={loggedIn ? "/account" : "/login?next=/account"}
+            className="header-icon-link mobile-account-link"
+            aria-label={loggedIn ? t.nav.account : t.nav.login}
+            title={loggedIn ? t.nav.account : t.nav.login}
+            onClick={() => setOpen(false)}
+          >
+            <ShopIcon name="account" />
+          </Link>
           {loggedIn ? (
             <>
               <Link href="/account" className="btn btn-secondary header-account desk-only" title={displayName ?? undefined} aria-current={path.startsWith("/account") ? "page" : undefined}>
