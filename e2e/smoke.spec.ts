@@ -77,6 +77,7 @@ test("register, logout, and login", async ({ page }) => {
   await page.getByLabel("密码", { exact: true }).fill(password);
   await page.getByRole("button", { name: "注册账号" }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/account");
+  await expect(page.getByRole("heading", { name: "暂无近期记录", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "退出" }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/");
