@@ -56,6 +56,13 @@ test("a failed screenshot leaves earlier uploads available", async ({ page }) =>
   await submit.click();
   await expect(page.getByRole("heading", { name: "截图上传验证", exact: true })).toBeVisible();
   await expect(page.getByRole("img", { name: "工单截图" })).toHaveCount(1);
+
+  await page.goto("/tickets");
+  await page.getByRole("searchbox", { name: "搜索工单" }).fill("截图上传验证");
+  await page.getByRole("button", { name: "搜索", exact: true }).click();
+  await expect(page.getByRole("link", { name: /截图上传验证/ })).toBeVisible();
+  await page.getByRole("navigation", { name: "工单状态" }).getByRole("link", { name: "已解决", exact: true }).click();
+  await expect(page.getByText("没有找到匹配的工单")).toBeVisible();
 });
 
 test("a customer opens a ticket and cannot read someone else's", async ({ page }) => {

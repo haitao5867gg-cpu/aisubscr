@@ -1,25 +1,30 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/EmptyState";
+import { PaginationControls } from "@/components/PaginationControls";
 import { PlanCard } from "@/components/PlanCard";
 import { ShopSearchForm } from "@/components/ShopSearchForm";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
+import { parseListPage } from "@/lib/list-page";
 import { getActiveProducts } from "@/lib/public-content";
 import { pageMeta } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+const PAGE_SIZE = 12;
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = getDict(await getLocale());
   return pageMeta({ title: t.seo.productsTitle, description: t.seo.productsDescription, path: "/products" });
 }
 
-function catalogHref(type: string, query: string, sort: string) {
+function catalogHref(type: string, query: string, sort: string, page = 1) {
   const params = new URLSearchParams();
   if (type !== "all") params.set("type", type);
   if (query) params.set("q", query);
   if (sort !== "default") params.set("sort", sort);
+  if (page !== 1) params.set("page", String(page));
   const search = params.toString();
   return search ? "/products?" + search : "/products";
 }
@@ -27,7 +32,7 @@ function catalogHref(type: string, query: string, sort: string) {
 export default async function ProductsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string | string[]; q?: string | string[]; sort?: string | string[] }>;
+  searchParams: Promise<{ type?: string | string[]; q?: string | string[]; sort?: string | string[]; page?: string | string[] }>;
 }) {
   const [t, products, params] = await Promise.all([
     getLocale().then(getDict),
@@ -46,6 +51,9 @@ export default async function ProductsPage({
   if (sort === "price-low") visible.sort((first, second) => first.priceCents - second.priceCents);
   if (sort === "price-high") visible.sort((first, second) => second.priceCents - first.priceCents);
 
+  const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+  const page = Math.min(parseListPage(params.page), pageCount);
+  const pageProducts = visible.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const types = [
     { id: "all", label: t.storefront.allProducts },
     { id: "subscription", label: t.storefront.subscription },
@@ -108,10 +116,17 @@ export default async function ProductsPage({
           {(filtered || sort !== "default") && <Link className="text-link" href="/products">{t.storefront.clearFilters}</Link>}
         </div>
         {visible.length ? (
-          <div className="plan-grid">{visible.map((product) => <PlanCard key={product.id} product={product} />)}</div>
+          <div className="plan-grid">{pageProducts.map((product) => <PlanCard key={product.id} product={product} />)}</div>
         ) : (
           <EmptyState title={filtered ? t.storefront.noMatches : t.shop.noProducts} />
         )}
+        <PaginationControls
+          label={t.storefront.catalogPagination}
+          labels={t.storefront}
+          page={page}
+          previousHref={page > 1 ? catalogHref(type, query, sort, page - 1) : undefined}
+          nextHref={page < pageCount ? catalogHref(type, query, sort, page + 1) : undefined}
+        />
       </section>
     </div>
   );
