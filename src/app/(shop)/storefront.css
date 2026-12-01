@@ -542,6 +542,9 @@
   .storefront .product-artwork { min-height: 94px; }
   .storefront .detail-product .product-artwork { min-height: 150px; }
   .store-header .header-bar { gap: .48rem; }
+  .storefront .announce-inner { align-items: center; flex-direction: row; padding-block: .35rem; }
+  .storefront .announce-inner p { min-width: 0; overflow-wrap: anywhere; }
+  .storefront .announce-inner button { flex: none; }
   .store-shortcuts, .store-section-head { gap: .65rem; }
   .storefront .fab-support { width: 46px; height: 46px; }
 }

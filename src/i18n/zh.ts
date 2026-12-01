@@ -239,7 +239,7 @@ export const zh = {
     available: "可选",
     soldOut: "暂缺货",
     demoLabel: "演示商城",
-    demoNote: "商品和标价为示例，可体验浏览、注册和售后。",
+    demoNote: "商品为示例，可体验账号与售后。",
     ordersLead: "查看订单进度、金额与续费记录。",
     helpLead: "查找账号、商品和售后问题的答案。",
     guideLead: "了解如何浏览、注册和使用商城。",
