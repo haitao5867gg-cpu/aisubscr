@@ -42,8 +42,9 @@ const nextConfig: NextConfig = {
       // /uploads cache is set by the route handler. A header here would also
       // mark 404s immutable, because next.config headers overwrite the route.
       { source: "/_next/image", headers: publicCache },
+      { source: "/brand/storefront-share-202612.png", headers: longCache },
       {
-        source: "/:file(favicon.ico|icon.svg|apple-icon.png|og.png|robots.txt|sitemap.xml|manifest.webmanifest)",
+        source: "/:file(favicon.ico|icon.svg|apple-icon.png|icon-192.png|icon-512.png|og.png|robots.txt|sitemap.xml|manifest.webmanifest)",
         headers: publicCache,
       },
       { source: "/:path*", headers: securityHeaders },

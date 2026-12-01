@@ -40,7 +40,7 @@ export default async function HomePage() {
           name: settings?.siteName || t.siteName,
           url: origin,
           email: settings?.supportEmail || "support@example.com",
-          logo: origin + "/og.png",
+          logo: origin + "/icon-192.png",
         })}
       />
       <section className="store-hero">

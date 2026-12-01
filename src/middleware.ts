@@ -83,7 +83,7 @@ export const config = {
   matcher: [
     {
       source:
-        "/((?!_next/static|_next/image|uploads/|api/uploads/file/|favicon.ico|icon.svg|apple-icon.png|robots.txt|sitemap.xml|manifest.webmanifest|og.png).*)",
+        "/((?!_next/static|_next/image|uploads/|api/uploads/file/|favicon.ico|icon.svg|apple-icon.png|icon-192.png|icon-512.png|brand/storefront-share-202612.png|robots.txt|sitemap.xml|manifest.webmanifest|og.png).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },

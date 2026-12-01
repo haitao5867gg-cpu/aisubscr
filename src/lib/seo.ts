@@ -1,5 +1,12 @@
 import type { Metadata } from "next";
 
+export const siteShareImage = {
+  url: "/brand/storefront-share-202612.png",
+  width: 1200,
+  height: 630,
+  alt: "aisubscr",
+};
+
 export function jsonLdScript(data: unknown) {
   return JSON.stringify(data).replace(/</g, "\\u003c");
 }
@@ -68,6 +75,7 @@ export function pageMeta(opts: {
       description: opts.description,
       url: opts.path,
       type: "website",
+      images: [siteShareImage],
     },
   };
 }
