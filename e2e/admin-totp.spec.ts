@@ -43,6 +43,7 @@ test("an enrolled admin must enter a code, and a recovery code works once", asyn
     await expect.poll(() => pathname(page)).toBe("/admin");
 
     await page.getByRole("button", { name: "退出" }).click();
+    await expect(page).toHaveURL(/\/$/);
     await page.goto("/login?next=/account");
     await page.getByLabel("邮箱").fill("e2e-totp@example.com");
     await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");
@@ -52,6 +53,7 @@ test("an enrolled admin must enter a code, and a recovery code works once", asyn
     await expect.poll(() => pathname(page)).toBe("/account");
 
     await page.getByRole("button", { name: "退出" }).click();
+    await expect(page).toHaveURL(/\/$/);
     await page.goto("/login");
     await page.getByLabel("邮箱").fill("e2e-totp@example.com");
     await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");

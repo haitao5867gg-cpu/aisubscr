@@ -26,6 +26,7 @@ test("dashboard shows paid revenue, the funnel, and a low-stock product", async 
   await expect(row.locator("summary")).not.toContainText("低库存");
 
   await page.getByRole("button", { name: "退出" }).click();
+  await expect(page).toHaveURL(/\/$/);
   const email = `dash-${Date.now()}@example.com`;
   await page.goto("/register");
   await page.getByLabel("邮箱").fill(email);
@@ -45,6 +46,7 @@ test("dashboard shows paid revenue, the funnel, and a low-stock product", async 
   await expect(page.getByText("支付成功")).toBeVisible();
 
   await page.getByRole("button", { name: "退出" }).click();
+  await expect(page).toHaveURL(/\/$/);
   await page.goto("/login?next=/admin/products");
   await page.getByLabel("邮箱").fill("e2e-admin@example.com");
   await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");

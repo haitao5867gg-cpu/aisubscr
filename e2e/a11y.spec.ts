@@ -63,6 +63,7 @@ test("account, tickets, coupons, and 2FA pages", async ({ page }) => {
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole("button", { name: "退出" }).click();
+  await expect(page).toHaveURL(/\/$/);
   await page.goto("/login?next=/admin");
   await page.getByLabel("邮箱").fill("e2e-admin@example.com");
   await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");

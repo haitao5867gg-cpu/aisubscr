@@ -129,6 +129,7 @@ test("account security changes the password and keeps this session", async ({ pa
   await expect(page).toHaveURL(/\/account\/security$/);
 
   await page.getByRole("button", { name: "退出" }).click();
+  await expect(page).toHaveURL(/\/$/);
   await page.goto("/login");
   await page.getByLabel("邮箱").fill(email);
   await page.getByLabel("密码", { exact: true }).fill("secret12");
