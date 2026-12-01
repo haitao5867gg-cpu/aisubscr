@@ -18,6 +18,9 @@ async function noSideScroll(page: Page, path: string) {
 test("phone-width storefront and account pages stay within the viewport", async ({ page }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.locator("header").getByRole("link", { name: "登录", exact: true }).click();
+  await expect(page).toHaveURL(/\/login\?next=\/account$/);
   for (const path of ["/", "/products", "/help", "/contact", "/login", "/cart", "/blog"]) {
     await noSideScroll(page, path);
   }

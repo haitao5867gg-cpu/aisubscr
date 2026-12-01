@@ -55,8 +55,11 @@ test("catalog search and type filters can be combined and cleared", async ({ pag
   await page.goto("/products");
   await page.getByRole("link", { name: "单次商品", exact: true }).click();
   await expect(page).toHaveURL(/type=one-time/);
+  await page.getByRole("link", { name: "价格升序", exact: true }).click();
+  await expect(page.getByRole("link", { name: "价格升序", exact: true })).toHaveAttribute("aria-current", "page");
   await page.getByRole("searchbox", { name: "搜索商品" }).fill("示例商品 A");
   await page.getByRole("button", { name: "搜索", exact: true }).click();
+  await expect(page).toHaveURL(/sort=price-low/);
   await expect(page.getByRole("link", { name: "查看详情 · 示例商品 A" })).toBeVisible();
   await page.getByRole("link", { name: "订阅商品", exact: true }).click();
   await expect(page.getByText("没有找到匹配的商品")).toBeVisible();
@@ -108,6 +111,11 @@ test("add to cart, mock pay, and mark the order paid", async ({ page }) => {
   await page.goto("/orders");
   await page.getByRole("searchbox", { name: "搜索我的订单" }).fill("示例商品 A");
   await page.getByRole("button", { name: "搜索", exact: true }).click();
+  await expect(page.getByRole("link", { name: /示例商品 A/ })).toBeVisible();
+  const status = page.getByRole("navigation", { name: "订单状态" });
+  await status.getByRole("link", { name: "待付款", exact: true }).click();
+  await expect(page.getByText("没有找到匹配的订单")).toBeVisible();
+  await status.getByRole("link", { name: "已付款", exact: true }).click();
   await expect(page.getByRole("link", { name: /示例商品 A/ })).toBeVisible();
 });
 
