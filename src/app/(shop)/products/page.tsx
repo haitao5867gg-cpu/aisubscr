@@ -116,7 +116,7 @@ export default async function ProductsPage({
           {(filtered || sort !== "default") && <Link className="text-link" href="/products">{t.storefront.clearFilters}</Link>}
         </div>
         {visible.length ? (
-          <div className="plan-grid">{pageProducts.map((product) => <PlanCard key={product.id} product={product} />)}</div>
+          <div className="plan-grid">{pageProducts.map((product) => <PlanCard key={product.id} product={product} t={t} />)}</div>
         ) : (
           <EmptyState title={filtered ? t.storefront.noMatches : t.shop.noProducts} />
         )}

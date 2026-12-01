@@ -121,7 +121,10 @@ test("add to cart, mock pay, and mark the order paid", async ({ page }) => {
   await status.getByRole("link", { name: "待付款", exact: true }).click();
   await expect(page.getByText("没有找到匹配的订单")).toBeVisible();
   await status.getByRole("link", { name: "已付款", exact: true }).click();
-  await expect(page.getByRole("link", { name: /示例商品 A/ })).toBeVisible();
+  const orderLink = page.getByRole("link", { name: /示例商品 A/ });
+  const orderPath = await orderLink.getAttribute("href");
+  await orderLink.click();
+  await expect(page).toHaveURL((url) => url.pathname === orderPath);
 });
 
 test("account security changes the password and keeps this session", async ({ page }) => {
