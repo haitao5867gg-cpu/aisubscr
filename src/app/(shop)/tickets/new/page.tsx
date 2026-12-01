@@ -27,10 +27,10 @@ export default async function NewTicketPage() {
   });
   return (
     <AccountFrame current="tickets">
-      <div>
+      <header className="store-page-intro account-welcome">
         <h1 className="page-title">{t.ticket.newTicket}</h1>
         <p className="page-desc">{t.ticket.lead}</p>
-      </div>
+      </header>
       <TicketForm orders={orders} />
     </AccountFrame>
   );

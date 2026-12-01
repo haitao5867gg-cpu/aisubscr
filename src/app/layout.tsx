@@ -15,7 +15,10 @@ export const dynamic = "force-dynamic";
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#3b6fe0",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6f8f7" },
+    { media: "(prefers-color-scheme: dark)", color: "#10211c" },
+  ],
 };
 
 export async function generateMetadata(): Promise<Metadata> {

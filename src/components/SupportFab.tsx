@@ -3,46 +3,37 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useDict } from "@/components/LocaleProvider";
+import { ShopIcon } from "./ShopIcon";
 
-export function SupportFab({ supportEmail, supportHours }: { supportEmail: string; supportHours: string }) {
-  const zh = useDict();
+export function SupportFab({ supportEmail, supportHours }: { supportEmail?: string; supportHours?: string }) {
+  const t = useDict();
   const [open, setOpen] = useState(false);
+
   return (
     <>
-      <button type="button" className="fab-support" aria-label={zh.ticket.fab} onClick={() => setOpen((v) => !v)}>
-        💬
+      <button
+        type="button"
+        className="fab-support"
+        aria-label={t.ticket.fab}
+        aria-expanded={open}
+        aria-controls={open ? "support-shortcuts" : undefined}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <ShopIcon name={open ? "close" : "chat"} />
       </button>
       {open && (
-        <div className="fab-panel stack">
-          <div className="row" style={{ justifyContent: "space-between" }}>
-            <strong>{zh.ticket.fab}</strong>
-            <button type="button" className="btn btn-ghost" aria-label={zh.common.close} onClick={() => setOpen(false)}>
-              ✕
-            </button>
+        <aside id="support-shortcuts" className="fab-panel stack" aria-label={t.ticket.fab}>
+          <div>
+            <strong>{t.help.title}</strong>
+            <p className="muted">{t.storefront.helpLead}</p>
           </div>
-          <p className="muted" style={{ margin: 0, fontSize: "0.9rem" }}>
-            {zh.ticket.fabHint}
-          </p>
-          <div className="muted" style={{ fontSize: "0.9rem" }}>
-            {zh.support.email}{zh.common.colon}
-            <a href={`mailto:${supportEmail}`} style={{ color: "var(--primary)" }}>
-              {supportEmail}
-            </a>
-            <br />
-            {zh.support.hours}{zh.common.colon}{supportHours}
-          </div>
+          {supportEmail && <a href={"mailto:" + supportEmail} className="text-link">{supportEmail}</a>}
+          {supportHours && <p className="muted">{t.support.hours} {supportHours}</p>}
           <div className="row">
-            <Link href="/contact" className="btn btn-primary" onClick={() => setOpen(false)}>
-              {zh.footer.contact}
-            </Link>
-            <Link href="/tickets" className="btn btn-secondary" onClick={() => setOpen(false)}>
-              {zh.nav.tickets}
-            </Link>
-            <Link href="/orders" className="btn btn-secondary" onClick={() => setOpen(false)}>
-              {zh.nav.orders}
-            </Link>
+            <Link href="/help" className="btn btn-primary" onClick={() => setOpen(false)}>{t.help.title}</Link>
+            <Link href="/tickets" className="btn btn-secondary" onClick={() => setOpen(false)}>{t.nav.tickets}</Link>
           </div>
-        </div>
+        </aside>
       )}
     </>
   );

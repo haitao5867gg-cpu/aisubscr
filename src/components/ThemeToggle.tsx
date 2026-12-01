@@ -2,6 +2,7 @@
 
 import { useTheme } from "./ThemeProvider";
 import { useDict } from "@/components/LocaleProvider";
+import { ShopIcon } from "./ShopIcon";
 
 export function ThemeToggle() {
   const zh = useDict();
@@ -17,7 +18,7 @@ export function ThemeToggle() {
       aria-label={`${zh.common.theme}: ${label}`}
       onClick={() => setTheme(next)}
     >
-      {theme === "dark" ? "🌙" : theme === "light" ? "☀️" : "💻"}
+      <ShopIcon name={theme === "dark" ? "moon" : theme === "light" ? "sun" : "monitor"} />
     </button>
   );
 }

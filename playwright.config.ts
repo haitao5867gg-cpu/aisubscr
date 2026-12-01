@@ -12,6 +12,7 @@ export default defineConfig({
   use: {
     baseURL: E2E_BASE_URL,
     ...devices["Desktop Chrome"],
+    channel: process.env.PLAYWRIGHT_BROWSER_CHANNEL || undefined,
     trace: "retain-on-failure",
   },
   webServer: {

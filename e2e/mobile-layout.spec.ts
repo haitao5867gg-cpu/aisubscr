@@ -21,13 +21,18 @@ test("phone-width storefront and account pages stay within the viewport", async 
   for (const path of ["/", "/products", "/help", "/contact", "/login", "/cart", "/blog"]) {
     await noSideScroll(page, path);
   }
-  const product = page.getByRole("link", { name: "选择此方案" }).first();
+  const product = page.getByRole("link", { name: /查看详情 · / }).first();
   await page.goto("/products");
   await product.click();
   await expect(page).toHaveURL(/\/products\//);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(1);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+
+  await page.getByRole("button", { name: "菜单" }).click();
+  await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "我的订单" }).click();
+  await expect(page).toHaveURL(/\/login\?next=/);
+  await expect(page.getByRole("button", { name: "菜单" })).toHaveAttribute("aria-expanded", "false");
 
   const email = `mobile-${Date.now()}@example.com`;
   await page.goto("/register");

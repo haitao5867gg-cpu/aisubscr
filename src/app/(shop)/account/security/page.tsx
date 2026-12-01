@@ -27,11 +27,10 @@ export default async function AccountSecurityPage() {
 
   return (
     <AccountFrame current="security">
-      <div>
-        <p className="eyebrow">{zh.nav.account}</p>
+      <header className="store-page-intro account-welcome">
         <h1 className="page-title">{zh.security.security}</h1>
-        <p className="page-desc">{zh.security.securityLead}</p>
-      </div>
+        <p className="page-desc">{zh.storefront.securityLead}</p>
+      </header>
       <ChangePasswordForm />
       <ChangeEmailForm currentEmail={session.email} />
     </AccountFrame>

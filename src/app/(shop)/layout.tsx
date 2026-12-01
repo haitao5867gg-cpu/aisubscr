@@ -4,33 +4,37 @@ import { Footer } from "@/components/Footer";
 import { SupportFab } from "@/components/SupportFab";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
+import { getPaymentProvider } from "@/lib/payments";
 import { getPublicSettings } from "@/lib/public-content";
+import "./storefront.css";
 
-// Layout always reads the database (and the header reads the session).
-// Login/register have no page-level dynamic flag, so without this Next
-// prerenders them at build time and fails when SQLite is not yet created.
+// Shop pages use request locale and session state.
 export const dynamic = "force-dynamic";
 
 export default async function ShopLayout({ children }: { children: React.ReactNode }) {
-  const [settings, t] = await Promise.all([
-    getPublicSettings(),
-    getLocale().then((locale) => getDict(locale)),
-  ]);
+  const [settings, t] = await Promise.all([getPublicSettings(), getLocale().then(getDict)]);
+  const email = settings?.supportEmail?.trim();
+  const demo = getPaymentProvider("WECHAT").name === "MOCK" && getPaymentProvider("ALIPAY").name === "MOCK";
+
   return (
-    <>
-      <a className="skip-link" href="#main">
-        {t.common.skipToContent}
-      </a>
+    <div className="storefront">
+      <a className="skip-link" href="#main">{t.common.skipToContent}</a>
       <Header />
+      {demo && (
+        <div className="store-preview-note">
+          <div className="container">
+            <strong>{t.storefront.demoLabel}</strong>
+            <span>{t.storefront.demoNote}</span>
+          </div>
+        </div>
+      )}
       <AnnouncementBanner />
-      <main id="main" className="container main-pad" style={{ paddingTop: "1.75rem", minHeight: "70vh" }}>
-        {children}
-      </main>
+      <main id="main" className="container main-pad store-main">{children}</main>
       <Footer />
       <SupportFab
-        supportEmail={settings?.supportEmail || "support@example.com"}
-        supportHours={settings?.supportHours || "08:00–23:00"}
+        supportEmail={email && email !== "support@example.com" ? email : undefined}
+        supportHours={settings?.supportHours?.trim()}
       />
-    </>
+    </div>
   );
 }

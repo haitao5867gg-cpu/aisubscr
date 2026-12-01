@@ -25,17 +25,15 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
   const post = await getPublishedPost(slug);
   if (!post) notFound();
   return (
-    <article className="reading stack">
-      <Link href="/blog" className="muted">
-        ← {zh.shop.backBlog}
-      </Link>
-      <h1 className="page-title">{post.title}</h1>
-      <p className="muted" style={{ marginTop: 0 }}>
-        {post.authorName} · {post.createdAt.toISOString().slice(0, 10)}
-      </p>
-      <div className="card" style={{ padding: "1.4rem 1.5rem", whiteSpace: "pre-wrap", lineHeight: 1.75 }}>
-        {post.content}
-      </div>
+    <article className="guide-article">
+      <p className="store-breadcrumb"><Link href="/blog">{zh.home.ctaBlog}</Link></p>
+      <header className="store-page-intro">
+        <h1 className="page-title">{post.title}</h1>
+        <p className="page-desc">
+          {post.authorName} · <time dateTime={post.createdAt.toISOString()}>{post.createdAt.toISOString().slice(0, 10)}</time>
+        </p>
+      </header>
+      <div className="card guide-content">{post.content}</div>
     </article>
   );
 }

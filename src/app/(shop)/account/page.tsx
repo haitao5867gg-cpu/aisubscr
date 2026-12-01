@@ -45,14 +45,13 @@ export default async function AccountPage() {
 
   return (
     <AccountFrame current="home">
-      <div>
-        <p className="eyebrow">{zh.nav.account}</p>
-        <h1 className="page-title">
-          {zh.shop.accountHello}{zh.common.comma}{session.name || session.email}
-        </h1>
-        <p className="page-desc">{session.email}</p>
-        <Link href="/account/security" className="btn btn-secondary">{zh.security.security}</Link>
-      </div>
+      <header className="store-page-intro account-welcome">
+        <h1 className="page-title">{zh.nav.account}</h1>
+        <p className="page-desc">
+          {session.name && session.name !== session.email ? session.name + " · " : ""}
+          {session.email}
+        </p>
+      </header>
 
       <section className="stack">
         <div className="row" style={{ justifyContent: "space-between" }}>
@@ -61,9 +60,9 @@ export default async function AccountPage() {
             {zh.shop.viewAll}
           </Link>
         </div>
-        {!active.length && <EmptyState title={zh.shop.noActive} href="/products" action={zh.shop.emptyCta} />}
+        {!active.length && <EmptyState title={zh.shop.noActive} href="/products" action={zh.storefront.browse} />}
         {active.length > 0 && (
-          <div className="card">
+          <div className="card account-list">
             {active.map((order) => (
               <Link key={order.id} href={`/orders/${order.id}`} className="ledger-row">
                 <strong>{order.orderNo}</strong>
@@ -83,7 +82,7 @@ export default async function AccountPage() {
         </p>
         {!renewals.length && <EmptyState title={zh.shop.noRenewal} />}
         {renewals.length > 0 && (
-          <div className="card">
+          <div className="card account-list">
             {renewals.map(({ order, date }) => (
               <Link key={order.id} href={`/orders/${order.id}`} className="ledger-row">
                 <strong>{order.items.filter((item) => item.isSubscription).map((item) => item.productName).join(zh.common.listSep)}</strong>
@@ -105,7 +104,7 @@ export default async function AccountPage() {
         </div>
         {!tickets.length && <EmptyState title={zh.shop.noTickets} href="/tickets/new" action={zh.ticket.newTicket} />}
         {tickets.length > 0 && (
-          <div className="card">
+          <div className="card account-list">
             {tickets.map((ticket) => (
               <Link key={ticket.id} href={`/tickets/${ticket.id}`} className="ledger-row">
                 <strong>{ticket.subject}</strong>

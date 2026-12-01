@@ -15,12 +15,12 @@ test("home, health, plans redirect, structured data, and unknown paths", async (
   expect(organization).toContain("Organization");
   expect(organization).toContain("aisubscr");
 
-  await page.getByRole("link", { name: "查看方案" }).first().click();
+  await page.getByRole("link", { name: "浏览商品", exact: true }).first().click();
   await expect(page).toHaveURL(/\/products$/);
 
   await page.goto("/plans");
   await expect(page).toHaveURL(/\/products$/);
-  await page.getByRole("link", { name: "选择此方案" }).first().click();
+  await page.getByRole("link", { name: /查看详情 · / }).first().click();
   await expect(page).toHaveURL(/\/products\//);
   const productLd = await page.locator('script[type="application/ld+json"]').textContent();
   expect(productLd).toContain("Product");
@@ -49,6 +49,20 @@ test("forgot password sends an unknown email to register", async ({ page }) => {
   expect(url.pathname).toBe("/register");
   expect(url.searchParams.get("email")).toBe("missing@example.com");
   await expect(page.getByLabel("邮箱")).toHaveValue("missing@example.com");
+});
+
+test("catalog search and type filters can be combined and cleared", async ({ page }) => {
+  await page.goto("/products");
+  await page.getByRole("link", { name: "单次商品", exact: true }).click();
+  await expect(page).toHaveURL(/type=one-time/);
+  await page.getByRole("searchbox", { name: "搜索商品" }).fill("示例商品 A");
+  await page.getByRole("button", { name: "搜索", exact: true }).click();
+  await expect(page.getByRole("link", { name: "查看详情 · 示例商品 A" })).toBeVisible();
+  await page.getByRole("link", { name: "订阅商品", exact: true }).click();
+  await expect(page.getByText("没有找到匹配的商品")).toBeVisible();
+  await page.getByRole("link", { name: "清除筛选", exact: true }).click();
+  await expect(page).toHaveURL(/\/products$/);
+  await expect(page.getByRole("searchbox", { name: "搜索商品" })).toHaveValue("");
 });
 
 test("register, logout, and login", async ({ page }) => {
@@ -80,7 +94,7 @@ test("add to cart, mock pay, and mark the order paid", async ({ page }) => {
   await expect(page).toHaveURL(/\/account$/);
 
   await page.goto("/");
-  await page.getByRole("link", { name: "选择此方案" }).click();
+  await page.getByRole("link", { name: /查看详情 · / }).click();
   await page.getByRole("button", { name: "加入结算" }).click();
   await expect(page).toHaveURL(/\/cart$/);
   await expect(page.getByText("示例商品 A", { exact: true })).toBeVisible();
@@ -90,6 +104,11 @@ test("add to cart, mock pay, and mark the order paid", async ({ page }) => {
   await page.getByRole("button", { name: "去支付" }).click();
   await expect(page.getByText("支付成功")).toBeVisible();
   await expect(page.locator(".badge-paid").first()).toHaveText("已支付");
+
+  await page.goto("/orders");
+  await page.getByRole("searchbox", { name: "搜索我的订单" }).fill("示例商品 A");
+  await page.getByRole("button", { name: "搜索", exact: true }).click();
+  await expect(page.getByRole("link", { name: /示例商品 A/ })).toBeVisible();
 });
 
 test("account security changes the password and keeps this session", async ({ page }) => {
@@ -140,8 +159,8 @@ test("footer, help, policies, and contact are linked", async ({ page }) => {
 test("the language switch changes the home page copy", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "English" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Pick a plan");
-  await expect(page.getByRole("link", { name: "View plans" }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("AI subscription");
+  await expect(page.getByRole("link", { name: "Browse products", exact: true })).toBeVisible();
   await page.goto("/products");
   await expect(page.getByRole("button", { name: "English" })).toHaveAttribute("aria-pressed", "true");
   await page.goto("/help");
@@ -159,7 +178,7 @@ test("a promo code discounts checkout and the unpaid order shows a countdown", a
   await expect(page).toHaveURL(/\/account$/);
 
   await page.goto("/");
-  await page.getByRole("link", { name: "选择此方案" }).click();
+  await page.getByRole("link", { name: /查看详情 · / }).click();
   await page.getByRole("button", { name: "加入结算" }).click();
   await expect(page).toHaveURL(/\/cart$/);
   await page.getByLabel("优惠码").fill("SAVE10");

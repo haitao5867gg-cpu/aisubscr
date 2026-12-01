@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       MAIL_PROVIDER: console
@@ -29,24 +29,6 @@ jobs:
 
       - run: npm ci
 
-      - name: Playwright version
-        id: playwright-version
-        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
-
-      # Browsers are cached by Playwright version and CPU architecture.
-      # runner.os is only "Linux", so it is not enough: an arm64 restore would
-      # not run on x64, and a 1.56 browser does not match 1.65.
-      # Apt packages are not in that cache. ubuntu-latest is Ubuntu 26.04, and
-      # Playwright 1.61+ knows how to install Chromium's libraries there.
-      - name: Cache Playwright browsers
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright-version.outputs.version }}
-
-      - name: Install Chromium
-        run: npx playwright install --with-deps chromium
-
       - name: Database for the production build
         run: |
           mkdir -p /tmp/aisubscr-ci
@@ -62,7 +44,11 @@ jobs:
           DATABASE_URL: file:/tmp/aisubscr-ci/build.db
 
       - name: End-to-end smoke
-        run: npm run test:e2e
+        # GitHub-hosted Ubuntu 24.04 images include Google Chrome.
+        run: |
+          google-chrome --version
+          npm run test:e2e
         env:
           CI: "true"
+          PLAYWRIGHT_BROWSER_CHANNEL: chrome
           DATABASE_URL: file:/tmp/aisubscr-e2e/test.db
