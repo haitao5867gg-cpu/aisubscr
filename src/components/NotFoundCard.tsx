@@ -13,7 +13,7 @@ export async function NotFoundCard() {
       <p className="muted">{t.common.notFoundBody}</p>
       <div className="row">
         <Link href="/products" className="btn btn-primary">
-          {t.shop.emptyCta}
+          {t.storefront.browse}
         </Link>
         <Link href="/" className="btn btn-secondary">
           {t.nav.home}

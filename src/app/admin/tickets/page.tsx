@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { adminTicketWhere, readTicketFilters } from "@/lib/admin-tickets";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -69,7 +68,7 @@ export default async function AdminTicketsPage({
       {tickets.length > 0 && (
         <div className="card">
           {tickets.map((ticket) => (
-            <Link key={ticket.id} href={`/admin/tickets/${ticket.id}`} className="ledger-row">
+            <a key={ticket.id} href={`/admin/tickets/${ticket.id}`} className="ledger-row">
               <strong>{ticket.subject}</strong>
               <span className="muted">
                 {ticket.user.email}
@@ -79,7 +78,7 @@ export default async function AdminTicketsPage({
               </span>
               <span className="muted">{zh.ticket.categories[ticket.category as keyof typeof zh.ticket.categories] || ticket.category}</span>
               <StatusBadge status={ticket.status} kind="ticket" />
-            </Link>
+            </a>
           ))}
         </div>
       )}

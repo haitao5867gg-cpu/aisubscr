@@ -14,12 +14,14 @@ test("home, health, plans redirect, structured data, and unknown paths", async (
   const organization = await page.locator('script[type="application/ld+json"]').textContent();
   expect(organization).toContain("Organization");
   expect(organization).toContain("aisubscr");
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/brand\/storefront-share-202612\.png$/);
 
   await page.getByRole("link", { name: "浏览商品", exact: true }).first().click();
   await expect(page).toHaveURL(/\/products$/);
 
-  await page.goto("/plans");
-  await expect(page).toHaveURL(/\/products$/);
+  const legacyCatalog = await request.get("/plans", { maxRedirects: 0 });
+  expect(legacyCatalog.status()).toBe(308);
+  expect(new URL(legacyCatalog.headers().location, legacyCatalog.url()).pathname).toBe("/products");
   await page.getByRole("link", { name: /查看详情 · / }).first().click();
   await expect(page).toHaveURL(/\/products\//);
   const productLd = await page.locator('script[type="application/ld+json"]').textContent();
@@ -37,6 +39,8 @@ test("home, health, plans redirect, structured data, and unknown paths", async (
 
   await page.goto("/this-page-is-missing");
   await expect(page.getByRole("heading", { name: "页面不存在" })).toBeVisible();
+  await page.getByRole("link", { name: "浏览商品", exact: true }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/products");
 });
 
 test("forgot password sends an unknown email to register", async ({ page }) => {

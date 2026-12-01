@@ -5,6 +5,7 @@ import { LocaleProvider } from "@/components/LocaleProvider";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
+import { siteShareImage } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
 import "./globals.css";
 
@@ -36,11 +37,11 @@ export async function generateMetadata(): Promise<Metadata> {
       type: "website",
       siteName: t.siteName,
       locale: locale === "en" ? "en_US" : "zh_CN",
-      images: [{ url: "/og.png", width: 1200, height: 630, alt: t.siteName }],
+      images: [siteShareImage],
     },
     twitter: {
       card: "summary_large_image",
-      images: ["/og.png"],
+      images: [siteShareImage.url],
     },
     robots: { index: true, follow: true },
   };

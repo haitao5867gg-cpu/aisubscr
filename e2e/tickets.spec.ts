@@ -112,6 +112,7 @@ test("a customer opens a ticket and cannot read someone else's", async ({ page }
     await page.screenshot({ path: "/opt/cursor/artifacts/admin-ticket-inbox.png", fullPage: true });
   }
   await row.click();
+  await expect(page).toHaveURL((url) => url.pathname.startsWith("/admin/tickets/"));
   await page.getByLabel("回复").fill("已经在订单列表里，请刷新。");
   await page.getByRole("button", { name: "回复" }).click();
   await expect(page.getByText("已经在订单列表里，请刷新。")).toBeVisible();

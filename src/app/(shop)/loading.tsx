@@ -4,8 +4,9 @@ import { getLocale } from "@/i18n/server";
 export default async function ShopLoading() {
   const t = getDict(await getLocale());
   return (
-    <p className="muted" aria-busy="true" aria-live="polite">
-      {t.common.loading}
-    </p>
+    <div className="card store-loading" role="status">
+      <span className="store-loading-indicator" aria-hidden="true" />
+      <span>{t.common.loading}</span>
+    </div>
   );
 }
