@@ -28,7 +28,7 @@ export default async function HelpPage({ searchParams }: { searchParams: Promise
   ].filter(({ question, answer }) => (question + " " + answer).toLowerCase().includes(keyword));
   const links: { href: string; icon: ShopIconName; title: string; description: string }[] = [
     { href: "/orders", icon: "order", title: t.nav.orders, description: t.storefront.ordersLead },
-    { href: "/blog", icon: "book", title: t.home.ctaBlog, description: t.storefront.guideLead },
+    { href: "/help/getting-started", icon: "book", title: t.storefront.guideTitle, description: t.storefront.guideLead },
     { href: "/contact", icon: "chat", title: t.contact.title, description: t.storefront.supportLead },
   ];
 

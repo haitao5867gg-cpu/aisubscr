@@ -126,3 +126,14 @@ test("email changes keep each verification code bound to the chosen address", as
   await expect(code).toBeFocused();
   await expect(code).toHaveAttribute("aria-invalid", "true");
 });
+
+test("the storefront guide links to the customer journey", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("main").getByRole("link", { name: /^商城使用指南/ }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/help/getting-started");
+  const steps = page.getByRole("list", { name: "商城使用指南", exact: true });
+  await expect(steps.getByRole("listitem")).toHaveCount(4);
+  await expect(steps.getByRole("link", { name: "注册账号", exact: true })).toBeVisible();
+  await steps.getByRole("link", { name: "我的订单", exact: true }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/login" && url.searchParams.get("next") === "/orders");
+});

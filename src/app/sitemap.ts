@@ -13,6 +13,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${origin}/products`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: `${origin}/blog`, lastModified: now, changeFrequency: "weekly", priority: 0.6 },
     { url: `${origin}/help`, lastModified: now, changeFrequency: "weekly", priority: 0.5 },
+    { url: `${origin}/help/getting-started`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${origin}/contact`, changeFrequency: "monthly", priority: 0.4 },
     { url: `${origin}/terms`, changeFrequency: "yearly", priority: 0.2 },
     { url: `${origin}/privacy`, changeFrequency: "yearly", priority: 0.2 },
