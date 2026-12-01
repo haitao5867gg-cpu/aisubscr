@@ -411,11 +411,16 @@
 .auth-feature-art {
   position: absolute;
   inset: 34% 0 0;
-  background:
-    linear-gradient(180deg, var(--store-hero), transparent 31%),
-    url("/brand/subscription-workspace.webp") center 58% / cover no-repeat;
 }
-.dark .auth-feature-art { filter: brightness(.8); }
+.auth-feature-art img { object-fit: cover; object-position: center 58%; }
+.auth-feature-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, var(--store-hero), transparent 31%);
+  pointer-events: none;
+}
+.dark .auth-feature-art img { filter: brightness(.8); }
 .auth-form-shell { padding: clamp(1.4rem, 4.6vw, 3rem); display: flex; flex-direction: column; justify-content: center; }
 .auth-heading { margin-bottom: 1.15rem; }
 .auth-heading p { margin: 0; color: var(--muted); }
@@ -550,4 +555,28 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .storefront .btn, .service-link, .storefront .plan-card, .account-list .ledger-row { transition: none; }
+}
+
+.password-input { position: relative; }
+.password-input .input { padding-inline-end: 4.65rem; }
+.storefront .password-visibility {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: .16rem;
+  transform: translateY(-50%);
+  min-width: 3.8rem;
+  font-size: .875rem;
+  color: var(--primary-text);
+}
+.storefront .password-visibility:active { transform: translateY(-50%); }
+.auth-forgot { margin: .48rem 0 0; text-align: end; font-size: .9rem; }
+.auth-field-hint { margin: .45rem 0 0; font-size: .9rem; color: var(--muted); }
+.storefront .auth-reset-secondary { color: var(--primary-text); margin-top: .12rem; }
+.support-actions { margin-top: 1rem; }
+.support-card .support-actions .btn { margin: 0; }
+.logout-error {
+  display: block;
+  padding: .35rem .55rem;
+  color: var(--danger);
+  font-size: .875rem;
 }

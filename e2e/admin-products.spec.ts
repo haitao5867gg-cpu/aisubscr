@@ -13,7 +13,7 @@ test("an admin creates, edits, unlists, and deletes a product", async ({ page })
   const name = `冒烟商品 ${Date.now()}`;
   await page.goto("/login?next=/admin/products");
   await page.getByLabel("邮箱").fill("e2e-admin@example.com");
-  await page.getByLabel("密码").fill("e2e-admin-pass");
+  await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page).toHaveURL(/\/admin\/products$/);
 

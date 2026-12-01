@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { accountReturnPath } from "@/lib/account-return";
 import { lineQuantity, MAX_LINE_QUANTITY } from "@/lib/catalog";
 import { paymentMethodLabel } from "@/lib/payment-label";
 import { reviveTimestamp } from "@/lib/public-content";
@@ -26,4 +27,13 @@ it("turns cached timestamps back into dates", () => {
   const source = new Date("2026-01-02T03:04:05.000Z");
   expect(reviveTimestamp(source)).toBe(source);
   expect(reviveTimestamp(source.toISOString()).toISOString()).toBe(source.toISOString());
+});
+
+it("keeps account return links on the store", () => {
+  expect(accountReturnPath("/orders?q=plan#history")).toBe("/orders?q=plan#history");
+  expect(accountReturnPath("/admin/tickets")).toBe("/admin/tickets");
+  expect(accountReturnPath(undefined)).toBe("/account");
+  expect(accountReturnPath(["/orders", "/tickets"])).toBe("/account");
+  expect(accountReturnPath("https://other.invalid/orders")).toBe("/account");
+  expect(accountReturnPath("//other.invalid/orders")).toBe("/account");
 });

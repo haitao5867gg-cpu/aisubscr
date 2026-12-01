@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }, info) => {
 test("an admin upload is served immediately", async ({ page }) => {
   await page.goto("/login?next=/admin/products");
   await page.getByLabel("邮箱").fill("e2e-admin@example.com");
-  await page.getByLabel("密码").fill("e2e-admin-pass");
+  await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page).toHaveURL(/\/admin\/products$/);
 

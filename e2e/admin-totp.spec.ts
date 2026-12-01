@@ -13,7 +13,7 @@ test("an enrolled admin must enter a code, and a recovery code works once", asyn
   try {
     await page.goto("/login?next=/admin/security");
     await page.getByLabel("邮箱").fill("e2e-totp@example.com");
-    await page.getByLabel("密码").fill("e2e-admin-pass");
+    await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");
     await page.getByRole("button", { name: "登录" }).click();
     await expect.poll(() => pathname(page)).toBe("/admin/security");
 
@@ -31,7 +31,7 @@ test("an enrolled admin must enter a code, and a recovery code works once", asyn
 
     await page.goto("/login?next=/admin");
     await page.getByLabel("邮箱").fill("e2e-totp@example.com");
-    await page.getByLabel("密码").fill("e2e-admin-pass");
+    await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");
     await page.getByRole("button", { name: "登录" }).click();
     await expect(page.getByLabel("身份验证码")).toBeVisible();
     await page.getByLabel("身份验证码").fill("000000");
@@ -45,7 +45,7 @@ test("an enrolled admin must enter a code, and a recovery code works once", asyn
     await page.getByRole("button", { name: "退出" }).click();
     await page.goto("/login?next=/account");
     await page.getByLabel("邮箱").fill("e2e-totp@example.com");
-    await page.getByLabel("密码").fill("e2e-admin-pass");
+    await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");
     await page.getByRole("button", { name: "登录" }).click();
     await page.getByLabel("身份验证码").fill(recovery[0] ?? "");
     await page.getByRole("button", { name: "登录" }).click();
@@ -54,7 +54,7 @@ test("an enrolled admin must enter a code, and a recovery code works once", asyn
     await page.getByRole("button", { name: "退出" }).click();
     await page.goto("/login");
     await page.getByLabel("邮箱").fill("e2e-totp@example.com");
-    await page.getByLabel("密码").fill("e2e-admin-pass");
+    await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");
     await page.getByRole("button", { name: "登录" }).click();
     await page.getByLabel("身份验证码").fill(recovery[0] ?? "");
     await page.getByRole("button", { name: "登录" }).click();
@@ -65,7 +65,7 @@ test("an enrolled admin must enter a code, and a recovery code works once", asyn
       await page.goto("/login?next=/admin/security");
       if (pathname(page) !== "/admin/security") {
         await page.getByLabel("邮箱").fill("e2e-totp@example.com");
-        await page.getByLabel("密码").fill("e2e-admin-pass");
+        await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");
         await page.getByRole("button", { name: "登录" }).click();
         await Promise.race([
           page.waitForURL((url) => url.pathname === "/admin/security"),

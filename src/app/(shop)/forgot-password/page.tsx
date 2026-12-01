@@ -28,7 +28,7 @@ export default async function ForgotPasswordPage({
       description={t.auth.forgotLead}
       alternate={{ href: loginHref, label: t.auth.backToLogin }}
     >
-      <ForgotPasswordForm loginHref={loginHref} next={dest} />
+      <ForgotPasswordForm next={dest} />
     </AuthScreen>
   );
 }

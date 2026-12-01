@@ -54,7 +54,7 @@ test("account, tickets, coupons, and 2FA pages", async ({ page }) => {
   const email = `a11y-${Date.now()}@example.com`;
   await page.goto("/register");
   await page.getByLabel("邮箱").fill(email);
-  await page.getByLabel("密码").fill("secret12");
+  await page.getByLabel("密码", { exact: true }).fill("secret12");
   await page.getByRole("button", { name: "注册账号" }).click();
   await expect(page).toHaveURL(/\/account$/);
   for (const width of [1280, 390]) {
@@ -65,7 +65,7 @@ test("account, tickets, coupons, and 2FA pages", async ({ page }) => {
   await page.getByRole("button", { name: "退出" }).click();
   await page.goto("/login?next=/admin");
   await page.getByLabel("邮箱").fill("e2e-admin@example.com");
-  await page.getByLabel("密码").fill("e2e-admin-pass");
+  await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page).toHaveURL(/\/admin$/);
   for (const width of [1280, 390]) {

@@ -10,6 +10,7 @@ import { getLocale } from "@/i18n/server";
 import { getActiveProducts, getPublicSettings } from "@/lib/public-content";
 import { organizationJsonLd, pageMeta } from "@/lib/seo";
 import { siteUrl } from "@/lib/site";
+import heroArtwork from "../../../public/brand/subscription-workspace.webp";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +54,7 @@ export default async function HomePage() {
         </div>
         <div className="store-hero-art" aria-hidden="true">
           <Image
-            src="/brand/subscription-workspace.webp"
+            src={heroArtwork}
             alt=""
             fill
             priority

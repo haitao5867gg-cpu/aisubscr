@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }, info) => {
 async function register(page: import("@playwright/test").Page, email: string) {
   await page.goto("/register");
   await page.getByLabel("邮箱").fill(email);
-  await page.getByLabel("密码").fill("secret12");
+  await page.getByLabel("密码", { exact: true }).fill("secret12");
   await page.getByRole("button", { name: "注册账号" }).click();
   await expect(page).toHaveURL(/\/account$/);
 }
@@ -59,7 +59,7 @@ test("a customer opens a ticket and cannot read someone else's", async ({ page }
   await page.getByRole("button", { name: "退出" }).click();
   await page.goto("/login?next=/admin/tickets");
   await page.getByLabel("邮箱").fill("e2e-admin@example.com");
-  await page.getByLabel("密码").fill("e2e-admin-pass");
+  await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page).toHaveURL(/\/admin\/tickets/);
   const row = page.getByRole("link", { name: email });

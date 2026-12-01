@@ -41,7 +41,10 @@ export default async function ContactPage() {
           <span className="service-icon"><ShopIcon name="chat" /></span>
           <h2>{t.nav.tickets}</h2>
           <p>{t.storefront.ticketLead}</p>
-          <Link href="/tickets" className="btn btn-primary">{t.storefront.supportAction}</Link>
+          <div className="row support-actions">
+            <Link href="/tickets/new" className="btn btn-primary">{t.ticket.newTicket}</Link>
+            <Link href="/tickets" className="btn btn-secondary">{t.storefront.supportAction}</Link>
+          </div>
         </section>
         {(rows.length > 0 || qrImage) && (
           <section className="card support-card">

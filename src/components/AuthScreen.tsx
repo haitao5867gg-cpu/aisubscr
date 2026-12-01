@@ -1,7 +1,9 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Dict } from "@/i18n";
 import { ShopIcon } from "./ShopIcon";
+import heroArtwork from "../../public/brand/subscription-workspace.webp";
 
 export function AuthScreen({
   t,
@@ -24,7 +26,9 @@ export function AuthScreen({
           <strong>{t.nav.account}</strong>
           <p>{t.storefront.accountLead}</p>
         </div>
-        <div className="auth-feature-art" aria-hidden="true" />
+        <div className="auth-feature-art" aria-hidden="true">
+          <Image src={heroArtwork} alt="" fill unoptimized />
+        </div>
       </aside>
       <section className="auth-form-shell" aria-labelledby="auth-title">
         <div className="auth-heading">

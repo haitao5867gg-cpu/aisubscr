@@ -5,9 +5,11 @@ import { getLocale } from "@/i18n/server";
 import { ShopHeader } from "./ShopHeader";
 
 export async function Header() {
-  const zh = getDict(await getLocale());
-  const session = await getSession();
-  const settings = await getPublicSettings();
+  const [zh, session, settings] = await Promise.all([
+    getLocale().then(getDict),
+    getSession(),
+    getPublicSettings(),
+  ]);
   const cartCount = (session.cart || []).reduce((sum, item) => sum + item.quantity, 0);
 
   return (

@@ -1,9 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useDict } from "@/components/LocaleProvider";
+import { accountReturnPath } from "@/lib/account-return";
+import { PasswordInput } from "./PasswordInput";
+
+type Field = "email" | "password" | "totp";
+type FormError = { message: string; field?: Field };
 
 export function AuthForm({
   mode,
@@ -14,125 +18,148 @@ export function AuthForm({
   next?: string;
   initialEmail?: string;
 }) {
-  const zh = useDict();
-  const router = useRouter();
+  const t = useDict();
+  const errorId = useId();
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [totp, setTotp] = useState("");
   const [needsTotp, setNeedsTotp] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<FormError | null>(null);
   const [loading, setLoading] = useState(false);
+  const destination = accountReturnPath(next);
 
-  async function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError("");
+  function fieldError(field: Field, message: string) {
+    setError({ field, message });
+    if (field === "email") emailRef.current?.focus();
+    if (field === "password") passwordRef.current?.focus();
+  }
+
+  function fieldAttributes(field: Field) {
+    return {
+      "aria-invalid": error?.field === field || undefined,
+      "aria-describedby": error?.field === field ? errorId : undefined,
+    };
+  }
+
+  async function onSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    if (loading) return;
+    setError(null);
     const trimmed = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
-      setError(zh.auth.emailInvalid);
+      fieldError("email", t.auth.emailInvalid);
       return;
     }
     if (!password) {
-      setError(zh.common.fieldRequired);
+      fieldError("password", t.common.fieldRequired);
       return;
     }
     if (mode === "register" && password.length < 6) {
-      setError(zh.auth.passwordShort);
+      fieldError("password", t.auth.passwordShort);
       return;
     }
+
     setLoading(true);
     try {
-      const res = await fetch(mode === "login" ? "/api/auth/login" : "/api/auth/register", {
+      const endpoint = mode === "login" ? "/api/auth/login" : "/api/auth/register";
+      const credentials = mode === "login"
+        ? { email: trimmed, password, ...(needsTotp ? { totp: totp.trim() } : {}) }
+        : { email: trimmed, password, name };
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          mode === "login"
-            ? { email: trimmed, password, ...(needsTotp ? { totp: totp.trim() } : {}) }
-            : { email: trimmed, password, name },
-        ),
+        body: JSON.stringify(credentials),
       });
-      const data = await res.json().catch(() => ({}));
+      const data = await response.json().catch(() => ({}));
+
       if (data.totpRequired) {
         setNeedsTotp(true);
-        setError(typeof data.error === "string" ? data.error : zh.auth.totpPrompt);
+        setError({ field: "totp", message: typeof data.error === "string" ? data.error : t.auth.totpPrompt });
         return;
       }
-      if (!res.ok) {
-        setError(typeof data.error === "string" && data.error ? data.error : zh.common.requestFailed);
+      if (!response.ok) {
+        setError({ message: typeof data.error === "string" && data.error ? data.error : t.common.requestFailed });
         return;
       }
-      const dest = next.startsWith("/") && !next.startsWith("//") ? next : "/";
-      router.push(dest);
-      router.refresh();
+
+      window.location.assign(destination);
     } catch {
-      setError(zh.common.requestFailed);
+      setError({ message: t.common.requestFailed });
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="card stack auth-card">
+    <form onSubmit={onSubmit} noValidate aria-busy={loading} className="card stack auth-card">
       {mode === "register" && (
         <div>
-          <label className="label" htmlFor="auth-name">{zh.auth.name}</label>
-          <input id="auth-name" className="input" autoComplete="nickname" value={name} onChange={(e) => setName(e.target.value)} />
+          <label className="label" htmlFor="auth-name">{t.auth.nicknameOptional}</label>
+          <input id="auth-name" name="name" className="input" autoComplete="nickname" value={name} onChange={(event) => setName(event.target.value)} />
         </div>
       )}
       <div>
-        <label className="label" htmlFor="auth-email">{zh.auth.email}</label>
+        <label className="label" htmlFor="auth-email">{t.auth.email}</label>
         <input
           id="auth-email"
+          name="email"
           className="input"
           type="email"
           autoComplete="email"
           required
-          aria-invalid={Boolean(error)}
+          ref={emailRef}
+          {...fieldAttributes("email")}
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          onChange={(event) => setEmail(event.target.value)}
         />
       </div>
       <div>
-        <label className="label" htmlFor="auth-password">{zh.auth.password}</label>
-        <input
+        <label className="label" htmlFor="auth-password">{t.auth.password}</label>
+        <PasswordInput
           id="auth-password"
+          name="password"
           className="input"
-          type="password"
           autoComplete={mode === "login" ? "current-password" : "new-password"}
           required
-          aria-invalid={Boolean(error)}
+          ref={passwordRef}
+          {...fieldAttributes("password")}
           minLength={mode === "register" ? 6 : undefined}
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
+          onChange={(event) => setPassword(event.target.value)}
         />
         {mode === "login" && (
-          <p className="muted" style={{ textAlign: "right", margin: "0.45rem 0 0" }}>
-            <Link href={`/forgot-password?next=${encodeURIComponent(next.startsWith("/") && !next.startsWith("//") ? next : "/")}`}>
-              {zh.auth.forgotPassword}
+          <p className="auth-forgot">
+            <Link className="text-link" href={"/forgot-password?next=" + encodeURIComponent(destination)}>
+              {t.auth.forgotPassword}
             </Link>
           </p>
         )}
       </div>
       {mode === "login" && needsTotp && (
         <div>
-          <label className="label" htmlFor="auth-totp">{zh.auth.totpCode}</label>
+          <label className="label" htmlFor="auth-totp">{t.auth.totpCode}</label>
           <input
             id="auth-totp"
+            name="totp"
             className="input"
             autoFocus
             autoComplete="one-time-code"
             autoCapitalize="off"
             spellCheck={false}
-            aria-invalid={Boolean(error)}
+            {...fieldAttributes("totp")}
+            aria-describedby={error?.field === "totp" ? errorId + " auth-totp-hint" : "auth-totp-hint"}
             value={totp}
             onChange={(event) => setTotp(event.target.value)}
           />
-          <p className="muted" style={{ margin: "0.45rem 0 0" }}>{zh.auth.totpHint}</p>
+          <p id="auth-totp-hint" className="auth-field-hint">{t.auth.totpHint}</p>
         </div>
       )}
-      {error && <div className="alert alert-danger" role="alert">{error}</div>}
+      {error && <div id={errorId} className="alert alert-danger" role="alert">{error.message}</div>}
       <button className="btn btn-primary" disabled={loading} type="submit">
-        {loading ? zh.common.loading : mode === "login" ? zh.auth.loginTitle : zh.auth.registerTitle}
+        {loading ? t.common.loading : mode === "login" ? t.auth.loginTitle : t.auth.registerTitle}
       </button>
     </form>
   );

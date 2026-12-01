@@ -13,7 +13,7 @@ test("dashboard shows paid revenue, the funnel, and a low-stock product", async 
   test.setTimeout(90_000);
   await page.goto("/login?next=/admin/products");
   await page.getByLabel("邮箱").fill("e2e-admin@example.com");
-  await page.getByLabel("密码").fill("e2e-admin-pass");
+  await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page).toHaveURL(/\/admin\/products$/);
 
@@ -29,7 +29,7 @@ test("dashboard shows paid revenue, the funnel, and a low-stock product", async 
   const email = `dash-${Date.now()}@example.com`;
   await page.goto("/register");
   await page.getByLabel("邮箱").fill(email);
-  await page.getByLabel("密码").fill("secret12");
+  await page.getByLabel("密码", { exact: true }).fill("secret12");
   await page.getByRole("button", { name: "注册账号" }).click();
   await expect(page).toHaveURL(/\/account$/);
 
@@ -47,7 +47,7 @@ test("dashboard shows paid revenue, the funnel, and a low-stock product", async 
   await page.getByRole("button", { name: "退出" }).click();
   await page.goto("/login?next=/admin/products");
   await page.getByLabel("邮箱").fill("e2e-admin@example.com");
-  await page.getByLabel("密码").fill("e2e-admin-pass");
+  await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page).toHaveURL(/\/admin\/products$/);
   if (!(await stock.isVisible())) await row.locator("summary").click();

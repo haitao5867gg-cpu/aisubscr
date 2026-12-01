@@ -37,7 +37,7 @@ test("phone-width storefront and account pages stay within the viewport", async 
   const email = `mobile-${Date.now()}@example.com`;
   await page.goto("/register");
   await page.getByLabel("邮箱").fill(email);
-  await page.getByLabel("密码").fill("secret12");
+  await page.getByLabel("密码", { exact: true }).fill("secret12");
   await page.getByRole("button", { name: "注册账号" }).click();
   await expect(page).toHaveURL(/\/account$/);
   for (const path of ["/account", "/account/security", "/orders"]) {
