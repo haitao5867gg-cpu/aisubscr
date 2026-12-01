@@ -71,7 +71,7 @@ test("register, logout, and login", async ({ page }) => {
 
   await page.goto("/register");
   await page.getByLabel("邮箱").fill(email);
-  await page.getByLabel("密码").fill(password);
+  await page.getByLabel("密码", { exact: true }).fill(password);
   await page.getByRole("button", { name: "注册账号" }).click();
   await expect(page).toHaveURL(/\/account$/);
 
@@ -80,7 +80,7 @@ test("register, logout, and login", async ({ page }) => {
 
   await page.goto("/login");
   await page.getByLabel("邮箱").fill(email);
-  await page.getByLabel("密码").fill(password);
+  await page.getByLabel("密码", { exact: true }).fill(password);
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page).toHaveURL(/\/account$/);
 });
@@ -89,7 +89,7 @@ test("add to cart, mock pay, and mark the order paid", async ({ page }) => {
   const email = `pay-${Date.now()}@example.com`;
   await page.goto("/register");
   await page.getByLabel("邮箱").fill(email);
-  await page.getByLabel("密码").fill("secret12");
+  await page.getByLabel("密码", { exact: true }).fill("secret12");
   await page.getByRole("button", { name: "注册账号" }).click();
   await expect(page).toHaveURL(/\/account$/);
 
@@ -115,7 +115,7 @@ test("account security changes the password and keeps this session", async ({ pa
   const email = `sec-${Date.now()}@example.com`;
   await page.goto("/register");
   await page.getByLabel("邮箱").fill(email);
-  await page.getByLabel("密码").fill("secret12");
+  await page.getByLabel("密码", { exact: true }).fill("secret12");
   await page.getByRole("button", { name: "注册账号" }).click();
   await expect(page).toHaveURL(/\/account$/);
 
@@ -129,12 +129,13 @@ test("account security changes the password and keeps this session", async ({ pa
   await expect(page).toHaveURL(/\/account\/security$/);
 
   await page.getByRole("button", { name: "退出" }).click();
+  await expect(page).toHaveURL(/\/$/);
   await page.goto("/login");
   await page.getByLabel("邮箱").fill(email);
-  await page.getByLabel("密码").fill("secret12");
+  await page.getByLabel("密码", { exact: true }).fill("secret12");
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page.getByText("邮箱或密码错误")).toBeVisible();
-  await page.getByLabel("密码").fill("secret13");
+  await page.getByLabel("密码", { exact: true }).fill("secret13");
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page).toHaveURL(/\/account$/);
 });
@@ -173,7 +174,7 @@ test("a promo code discounts checkout and the unpaid order shows a countdown", a
   const email = `coupon-${Date.now()}@example.com`;
   await page.goto("/register");
   await page.getByLabel("邮箱").fill(email);
-  await page.getByLabel("密码").fill("secret12");
+  await page.getByLabel("密码", { exact: true }).fill("secret12");
   await page.getByRole("button", { name: "注册账号" }).click();
   await expect(page).toHaveURL(/\/account$/);
 
@@ -195,7 +196,7 @@ test("admin dashboard is staff-only", async ({ page }) => {
   const email = `shopper-${Date.now()}@example.com`;
   await page.goto("/register");
   await page.getByLabel("邮箱").fill(email);
-  await page.getByLabel("密码").fill("secret12");
+  await page.getByLabel("密码", { exact: true }).fill("secret12");
   await page.getByRole("button", { name: "注册账号" }).click();
   await expect(page).toHaveURL(/\/account$/);
   await page.goto("/admin");
@@ -207,7 +208,7 @@ test("admin dashboard is staff-only", async ({ page }) => {
 
   await page.goto("/login?next=/admin");
   await page.getByLabel("邮箱").fill("e2e-admin@example.com");
-  await page.getByLabel("密码").fill("e2e-admin-pass");
+  await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole("heading", { name: "今日", exact: true })).toBeVisible();

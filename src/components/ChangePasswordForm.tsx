@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useDict } from "@/components/LocaleProvider";
+import { PasswordInput } from "./PasswordInput";
 
 export function ChangePasswordForm() {
   const zh = useDict();
@@ -59,10 +60,9 @@ export function ChangePasswordForm() {
       <h2 style={{ margin: 0, fontSize: "1.05rem" }}>{zh.security.changePassword}</h2>
       <div>
         <label className="label" htmlFor="current-password">{zh.security.currentPassword}</label>
-        <input
+        <PasswordInput
           id="current-password"
           className="input"
-          type="password"
           autoComplete="current-password"
           required
           value={currentPassword}
@@ -71,10 +71,9 @@ export function ChangePasswordForm() {
       </div>
       <div>
         <label className="label" htmlFor="new-password">{zh.security.newPassword}</label>
-        <input
+        <PasswordInput
           id="new-password"
           className="input"
-          type="password"
           autoComplete="new-password"
           required
           minLength={6}
@@ -84,10 +83,9 @@ export function ChangePasswordForm() {
       </div>
       <div>
         <label className="label" htmlFor="confirm-password">{zh.security.confirmPassword}</label>
-        <input
+        <PasswordInput
           id="confirm-password"
           className="input"
-          type="password"
           autoComplete="new-password"
           required
           value={confirmPassword}

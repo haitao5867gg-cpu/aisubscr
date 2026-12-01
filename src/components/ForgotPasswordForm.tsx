@@ -1,24 +1,24 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useDict } from "@/components/LocaleProvider";
+import { accountReturnPath } from "@/lib/account-return";
 import { normalizeEmail } from "@/lib/email";
+import { PasswordInput } from "./PasswordInput";
 
 const REDIRECT_DELAY_MS = 1400;
 
 function registerHref(email: string, next: string) {
-  const params = new URLSearchParams();
-  params.set("email", email);
-  if (next.startsWith("/") && !next.startsWith("//")) params.set("next", next);
-  return `/register?${params.toString()}`;
+  const params = new URLSearchParams({ email, next: accountReturnPath(next) });
+  return "/register?" + params.toString();
 }
 
-export function ForgotPasswordForm({ loginHref, next }: { loginHref: string; next: string }) {
-  const zh = useDict();
+export function ForgotPasswordForm({ next }: { next: string }) {
+  const t = useDict();
   const router = useRouter();
   const redirectTimer = useRef<number | null>(null);
+  const emailInput = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<"request" | "confirm" | "done">("request");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -34,93 +34,122 @@ export function ForgotPasswordForm({ loginHref, next }: { loginHref: string; nex
     };
   }, []);
 
-  async function sendCode(e?: React.FormEvent) {
-    e?.preventDefault();
-    if (redirecting) return;
-    setLoading(true);
+  async function sendCode(event?: React.FormEvent) {
+    event?.preventDefault();
+    if (loading || redirecting) return;
     setError("");
     setInfo("");
-    const res = await fetch("/api/auth/forgot-password", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email }),
-    });
-    const data = await res.json().catch(() => ({}));
-    setLoading(false);
-    if (!res.ok) {
-      setError(typeof data.error === "string" && data.error ? data.error : zh.auth.sendFailed);
+    const requestedEmail = normalizeEmail(email);
+    if (!requestedEmail) {
+      setError(t.auth.emailInvalid);
+      emailInput.current?.focus();
       return;
     }
-    if (data.status === "not_registered") {
-      const target = normalizeEmail(typeof data.email === "string" && data.email ? data.email : email);
-      setInfo(typeof data.message === "string" && data.message ? data.message : zh.auth.notRegistered);
-      setRedirecting(true);
-      redirectTimer.current = window.setTimeout(() => {
-        router.push(registerHref(target, next));
-      }, REDIRECT_DELAY_MS);
-      return;
+
+    setLoading(true);
+    try {
+      const response = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: requestedEmail }),
+      });
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        setError(typeof data.error === "string" && data.error ? data.error : t.auth.sendFailed);
+        return;
+      }
+
+      const address = normalizeEmail(typeof data.email === "string" && data.email ? data.email : requestedEmail);
+      if (data.status === "not_registered") {
+        setInfo(typeof data.message === "string" && data.message ? data.message : t.auth.notRegistered);
+        setRedirecting(true);
+        redirectTimer.current = window.setTimeout(() => router.push(registerHref(address, next)), REDIRECT_DELAY_MS);
+        return;
+      }
+      if (data.ok === true && data.status === "sent") {
+        const fallback = t.auth.codeSent.replaceAll("{email}", address);
+        setEmail(address);
+        setCode("");
+        setInfo(typeof data.message === "string" && data.message ? data.message : fallback);
+        setStep("confirm");
+        return;
+      }
+      setError(t.auth.sendFailed);
+    } catch {
+      setError(t.auth.sendFailed);
+    } finally {
+      setLoading(false);
     }
-    if (data.ok === true && data.status === "sent") {
-      const sentTo = normalizeEmail(typeof data.email === "string" && data.email ? data.email : email);
-      const fallback = zh.auth.codeSent.replaceAll("{email}", sentTo);
-      setInfo(typeof data.message === "string" && data.message ? data.message : fallback);
-      setStep("confirm");
-      return;
-    }
-    setError(zh.auth.sendFailed);
   }
 
-  async function reset(e: React.FormEvent) {
-    e.preventDefault();
+  async function reset(event: React.FormEvent) {
+    event.preventDefault();
+    if (loading) return;
     setLoading(true);
     setError("");
-    const res = await fetch("/api/auth/reset-password", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, code, password }),
-    });
-    const data = await res.json().catch(() => ({}));
-    setLoading(false);
-    if (!res.ok) {
-      setError(data.error || zh.auth.invalidCode);
-      return;
+    try {
+      const response = await fetch("/api/auth/reset-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, code, password }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setError(typeof data.error === "string" && data.error ? data.error : t.auth.invalidCode);
+        return;
+      }
+      setInfo(typeof data.message === "string" && data.message ? data.message : t.auth.resetDone);
+      setPassword("");
+      setStep("done");
+    } catch {
+      setError(t.common.requestFailed);
+    } finally {
+      setLoading(false);
     }
-    setInfo(data.message || zh.auth.resetDone);
-    setStep("done");
   }
 
-  if (step === "done") {
-    return (
-      <div className="card stack auth-card">
-        <div className="alert alert-info">{info}</div>
-        <Link className="btn btn-primary" href={loginHref}>
-          {zh.auth.backToLogin}
-        </Link>
-      </div>
-    );
+  function changeEmail() {
+    setStep("request");
+    setCode("");
+    setPassword("");
+    setInfo("");
+    setError("");
+    emailInput.current?.focus();
   }
+
+  if (step === "done") return <div className="alert alert-info" role="status">{info}</div>;
 
   return (
-    <form onSubmit={step === "request" ? sendCode : reset} noValidate className="card stack auth-card">
+    <form onSubmit={step === "request" ? sendCode : reset} noValidate aria-busy={loading} className="card stack auth-card">
       <div>
-        <label className="label" htmlFor="reset-email">{zh.auth.email}</label>
+        <label className="label" htmlFor="reset-email">{t.auth.email}</label>
         <input
           id="reset-email"
+          name="email"
           className="input"
           type="email"
           required
           autoComplete="email"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          onChange={(event) => setEmail(event.target.value)}
+          ref={emailInput}
+          readOnly={step === "confirm"}
           disabled={redirecting}
         />
+        {step === "confirm" && (
+          <button className="btn btn-ghost auth-reset-secondary" type="button" disabled={loading} onClick={changeEmail}>
+            {t.auth.changeResetEmail}
+          </button>
+        )}
       </div>
       {step === "confirm" && (
         <>
           <div>
-            <label className="label" htmlFor="reset-code">{zh.auth.code}</label>
+            <label className="label" htmlFor="reset-code">{t.auth.code}</label>
             <input
               id="reset-code"
+              name="code"
               className="input"
               inputMode="numeric"
               autoComplete="one-time-code"
@@ -128,35 +157,32 @@ export function ForgotPasswordForm({ loginHref, next }: { loginHref: string; nex
               pattern="\d{6}"
               required
               value={code}
-              onChange={(e) => setCode(e.target.value)}
+              onChange={(event) => setCode(event.target.value)}
             />
           </div>
           <div>
-            <label className="label" htmlFor="reset-password">{zh.auth.newPassword}</label>
-            <input
+            <label className="label" htmlFor="reset-password">{t.auth.newPassword}</label>
+            <PasswordInput
               id="reset-password"
+              name="new-password"
               className="input"
-              type="password"
               required
+              minLength={6}
               autoComplete="new-password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(event) => setPassword(event.target.value)}
             />
           </div>
         </>
       )}
-      {info && <div className="alert alert-info">{info}</div>}
-      {error && (
-        <div className="alert alert-danger" role="alert">
-          {error}
-        </div>
-      )}
+      {info && <div className="alert alert-info" role="status">{info}</div>}
+      {error && <div className="alert alert-danger" role="alert">{error}</div>}
       <button className="btn btn-primary" disabled={loading || redirecting} type="submit">
-        {loading ? zh.common.loading : step === "request" ? zh.auth.sendCode : zh.auth.resetAction}
+        {loading ? t.common.loading : step === "request" ? t.auth.sendCode : t.auth.resetAction}
       </button>
       {step === "confirm" && (
-        <button className="btn btn-ghost" disabled={loading} type="button" onClick={() => sendCode()}>
-          {zh.auth.resendCode}
+        <button className="btn btn-secondary" disabled={loading} type="button" onClick={() => sendCode()}>
+          {t.auth.resendCode}
         </button>
       )}
     </form>
