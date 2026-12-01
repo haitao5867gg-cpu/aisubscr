@@ -20,7 +20,7 @@ async function register(page: import("@playwright/test").Page, email: string) {
   await page.getByLabel("邮箱").fill(email);
   await page.getByLabel("密码", { exact: true }).fill("secret12");
   await page.getByRole("button", { name: "注册账号" }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/account");
 }
 
 test("a customer opens a ticket and cannot read someone else's", async ({ page }) => {
@@ -50,7 +50,7 @@ test("a customer opens a ticket and cannot read someone else's", async ({ page }
   }
 
   await page.getByRole("button", { name: "退出" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/");
   await page.setExtraHTTPHeaders({ "x-real-ip": `198.51.100.${(Date.now() % 200) + 20}` });
   const other = `other-${Date.now()}@example.com`;
   await register(page, other);
@@ -58,12 +58,12 @@ test("a customer opens a ticket and cannot read someone else's", async ({ page }
   await expect(page.getByRole("heading", { name: "页面不存在" })).toBeVisible();
 
   await page.getByRole("button", { name: "退出" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/");
   await page.goto("/login?next=/admin/tickets");
   await page.getByLabel("邮箱").fill("e2e-admin@example.com");
   await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");
   await page.getByRole("button", { name: "登录" }).click();
-  await expect(page).toHaveURL(/\/admin\/tickets/);
+  await expect(page).toHaveURL((url) => url.pathname === "/admin/tickets");
   const row = page.getByRole("link", { name: email });
   await expect(row).toBeVisible();
   if (!process.env.CI) {
@@ -122,7 +122,7 @@ test("user B cannot fetch user A's ticket or screenshot", async ({ page }) => {
   expect(await image.getAttribute("src")).toBe(shot);
 
   await page.getByRole("button", { name: "退出" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/");
   const anon = await playwrightRequest.newContext({ baseURL: E2E_BASE_URL });
   expect((await anon.get(shot)).status()).toBe(401);
   expect((await anon.get(`/api/tickets/${ticket.id}`)).status()).toBe(401);

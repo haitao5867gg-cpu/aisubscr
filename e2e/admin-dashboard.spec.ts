@@ -15,7 +15,7 @@ test("dashboard shows paid revenue, the funnel, and a low-stock product", async 
   await page.getByLabel("邮箱").fill("e2e-admin@example.com");
   await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");
   await page.getByRole("button", { name: "登录" }).click();
-  await expect(page).toHaveURL(/\/admin\/products$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/admin/products");
 
   const row = page.locator("details").filter({ hasText: "示例商品 A" });
   const stock = row.getByLabel("库存", { exact: true });
@@ -26,13 +26,13 @@ test("dashboard shows paid revenue, the funnel, and a low-stock product", async 
   await expect(row.locator("summary")).not.toContainText("低库存");
 
   await page.getByRole("button", { name: "退出" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/");
   const email = `dash-${Date.now()}@example.com`;
   await page.goto("/register");
   await page.getByLabel("邮箱").fill(email);
   await page.getByLabel("密码", { exact: true }).fill("secret12");
   await page.getByRole("button", { name: "注册账号" }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/account");
 
   const viewed = page.waitForResponse((res) => res.url().includes("/api/analytics/collect") && res.request().method() === "POST");
   await page.goto("/");
@@ -46,12 +46,12 @@ test("dashboard shows paid revenue, the funnel, and a low-stock product", async 
   await expect(page.getByText("支付成功")).toBeVisible();
 
   await page.getByRole("button", { name: "退出" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/");
   await page.goto("/login?next=/admin/products");
   await page.getByLabel("邮箱").fill("e2e-admin@example.com");
   await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");
   await page.getByRole("button", { name: "登录" }).click();
-  await expect(page).toHaveURL(/\/admin\/products$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/admin/products");
   if (!(await stock.isVisible())) await row.locator("summary").click();
   await stock.fill("2");
   await row.getByLabel("低库存阈值", { exact: true }).fill("5");

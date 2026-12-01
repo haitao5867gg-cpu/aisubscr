@@ -76,16 +76,16 @@ test("register, logout, and login", async ({ page }) => {
   await page.getByLabel("邮箱").fill(email);
   await page.getByLabel("密码", { exact: true }).fill(password);
   await page.getByRole("button", { name: "注册账号" }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/account");
 
   await page.getByRole("button", { name: "退出" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/");
 
   await page.goto("/login");
   await page.getByLabel("邮箱").fill(email);
   await page.getByLabel("密码", { exact: true }).fill(password);
   await page.getByRole("button", { name: "登录" }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/account");
 });
 
 test("add to cart, mock pay, and mark the order paid", async ({ page }) => {
@@ -94,7 +94,7 @@ test("add to cart, mock pay, and mark the order paid", async ({ page }) => {
   await page.getByLabel("邮箱").fill(email);
   await page.getByLabel("密码", { exact: true }).fill("secret12");
   await page.getByRole("button", { name: "注册账号" }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/account");
 
   await page.goto("/");
   await page.getByRole("link", { name: /查看详情 · / }).click();
@@ -125,7 +125,7 @@ test("account security changes the password and keeps this session", async ({ pa
   await page.getByLabel("邮箱").fill(email);
   await page.getByLabel("密码", { exact: true }).fill("secret12");
   await page.getByRole("button", { name: "注册账号" }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/account");
 
   await page.goto("/account/security");
   await expect(page.getByRole("heading", { name: "账号安全" })).toBeVisible();
@@ -134,10 +134,10 @@ test("account security changes the password and keeps this session", async ({ pa
   await page.getByLabel("再输入一次新密码").fill("secret13");
   await page.getByRole("button", { name: "修改密码" }).click();
   await expect(page.getByText("密码已更新")).toBeVisible();
-  await expect(page).toHaveURL(/\/account\/security$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/account/security");
 
   await page.getByRole("button", { name: "退出" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/");
   await page.goto("/login");
   await page.getByLabel("邮箱").fill(email);
   await page.getByLabel("密码", { exact: true }).fill("secret12");
@@ -145,7 +145,7 @@ test("account security changes the password and keeps this session", async ({ pa
   await expect(page.getByText("邮箱或密码错误")).toBeVisible();
   await page.getByLabel("密码", { exact: true }).fill("secret13");
   await page.getByRole("button", { name: "登录" }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/account");
 });
 
 test("footer, help, policies, and contact are linked", async ({ page }) => {
@@ -184,7 +184,7 @@ test("a promo code discounts checkout and the unpaid order shows a countdown", a
   await page.getByLabel("邮箱").fill(email);
   await page.getByLabel("密码", { exact: true }).fill("secret12");
   await page.getByRole("button", { name: "注册账号" }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/account");
 
   await page.goto("/");
   await page.getByRole("link", { name: /查看详情 · / }).click();
@@ -206,19 +206,19 @@ test("admin dashboard is staff-only", async ({ page }) => {
   await page.getByLabel("邮箱").fill(email);
   await page.getByLabel("密码", { exact: true }).fill("secret12");
   await page.getByRole("button", { name: "注册账号" }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/account");
   await page.goto("/admin");
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/");
   await page.goto("/admin/coupons");
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/");
   await page.goto("/admin/faq");
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/");
 
   await page.goto("/login?next=/admin");
   await page.getByLabel("邮箱").fill("e2e-admin@example.com");
   await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");
   await page.getByRole("button", { name: "登录" }).click();
-  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/admin");
   await expect(page.getByRole("heading", { name: "今日", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "近 7 日收入", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "最近订单", exact: true })).toBeVisible();

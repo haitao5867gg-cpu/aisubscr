@@ -56,19 +56,19 @@ test("account, tickets, coupons, and 2FA pages", async ({ page }) => {
   await page.getByLabel("邮箱").fill(email);
   await page.getByLabel("密码", { exact: true }).fill("secret12");
   await page.getByRole("button", { name: "注册账号" }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/account");
   for (const width of [1280, 390]) {
     for (const path of accountPages) await audit(page, path, width);
   }
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole("button", { name: "退出" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/");
   await page.goto("/login?next=/admin");
   await page.getByLabel("邮箱").fill("e2e-admin@example.com");
   await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");
   await page.getByRole("button", { name: "登录" }).click();
-  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/admin");
   for (const width of [1280, 390]) {
     for (const path of adminPages) await audit(page, path, width);
   }

@@ -42,7 +42,7 @@ test("phone-width storefront and account pages stay within the viewport", async 
   await page.getByLabel("邮箱").fill(email);
   await page.getByLabel("密码", { exact: true }).fill("secret12");
   await page.getByRole("button", { name: "注册账号" }).click();
-  await expect(page).toHaveURL(/\/account$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/account");
   for (const path of ["/account", "/account/security", "/orders"]) {
     await noSideScroll(page, path);
   }
