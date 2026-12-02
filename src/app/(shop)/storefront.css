@@ -200,6 +200,7 @@
 }
 .store-hero-actions { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: 1.65rem; }
 .store-hero-actions .btn { min-height: 48px; padding-inline: 1.2rem; }
+.store-hero-support { display: inline-flex; align-items: center; gap: .5rem; margin-top: .55rem; min-height: 44px; font-size: .95rem; font-weight: 650; }
 .store-hero-art { position: relative; isolation: isolate; min-height: 100%; }
 .store-hero-art img { object-fit: cover; object-position: 59% center; }
 .store-hero-art::after {

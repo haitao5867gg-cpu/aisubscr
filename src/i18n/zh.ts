@@ -283,6 +283,7 @@ export const zh = {
     guideSupportTitle: "联系售后",
     guideSupport: "可先到帮助中心搜索问题。需要客服协助时，提交工单并在同一条记录查看回复。",
     guideLead: "了解如何浏览、注册和使用商城。",
+    telegramSupport: "Telegram 客服群",
     supportLead: "通过工单联系商城客服，回复会记录在工单内。",
     supportAction: "查看售后工单",
     faqTitle: "常见问题",
