@@ -12,11 +12,13 @@ import { RenewButton } from "@/components/RenewButton";
 import { TicketForm } from "@/components/TicketForm";
 import { OrderTimeline } from "@/components/OrderTimeline";
 import { OrderSummary } from "@/components/OrderSummary";
+import { OrderDeliveryPanel } from "@/components/OrderDeliveryPanel";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
 import { OrderCountdown } from "@/components/OrderCountdown";
 import { expireDueOrders } from "@/lib/order-expiry";
 import { pageMeta } from "@/lib/seo";
+import { checkoutMethods } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +35,8 @@ export default async function OrderDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<ListSearchParams & { paid?: string }>;
 }) {
-  const zh = getDict(await getLocale());
+  const locale = await getLocale();
+  const zh = getDict(locale);
   const { id } = await params;
   const sp = await searchParams;
   const { query, status, page } = readListSearch(sp, orderFilters);
@@ -44,7 +47,7 @@ export default async function OrderDetailPage({
   await expireDueOrders();
   const order = await prisma.order.findFirst({
     where: { id, userId: session.userId },
-    include: { items: true, tickets: true },
+    include: { items: true, tickets: true, delivery: true },
   });
   if (!order) notFound();
   const canRenew = ["PAID", "COMPLETED"].includes(order.status) && order.items.some((item) => item.isSubscription);
@@ -63,7 +66,9 @@ export default async function OrderDetailPage({
         </div>
         <StatusBadge status={order.status} />
       </div>
-          {sp.paid === "1" && <div className="alert alert-mock" role="status">{zh.payment.success}</div>}
+      {sp.paid === "1" && (order.status === "PAID" || order.status === "COMPLETED") && (
+        <div className="alert alert-info" role="status">{zh.payment.success}</div>
+      )}
       {(order.status === "PENDING" || order.status === "PAYING") && order.expiresAt && (
         <OrderCountdown expiresAt={order.expiresAt.toISOString()} />
       )}
@@ -83,20 +88,29 @@ export default async function OrderDetailPage({
           items={order.items}
         />
         <div className="detail-main stack">
-          {(order.status === "PENDING" || order.status === "PAYING") && <PayPanel orderId={order.id} />}
+          {(order.status === "PENDING" || order.status === "PAYING") && (
+            <PayPanel
+              key={order.status}
+              orderId={order.id}
+              methods={order.paymentProvider === "MOCK" ? ["MOCK"] : checkoutMethods()}
+              awaitingConfirmation={order.status === "PAYING" && Boolean(order.paymentProvider && order.paymentProvider !== "MOCK")}
+            />
+          )}
+          <OrderDeliveryPanel
+            orderId={order.id}
+            status={order.status}
+            demo={order.paymentProvider === "MOCK"}
+            delivery={order.delivery}
+            t={zh}
+            locale={locale}
+          />
           <OrderTimeline status={order.status} />
-          <div className="card" style={{ padding: "1.1rem" }}>
-            <div className="muted" style={{ fontSize: "0.9rem", marginBottom: "0.4rem" }}>
-              {zh.order.shareHint}
-            </div>
-            <Link href={shareUrl} className="text-link" style={{ wordBreak: "break-all" }}>
-              {shareUrl}
-            </Link>
-          </div>
           {canRenew && <div className="row"><RenewButton orderId={order.id} /></div>}
           {["PAID", "COMPLETED", "REFUNDED"].includes(order.status) && (
             <>
-              <TicketForm orderId={order.id} />
+              <div id="order-support">
+                <TicketForm orderId={order.id} />
+              </div>
               {order.tickets.length > 0 && (
                 <div className="stack">
                   <h2 style={{ margin: 0, fontSize: "1.05rem" }}>{zh.shop.relatedTickets}</h2>
@@ -109,6 +123,10 @@ export default async function OrderDetailPage({
               )}
             </>
           )}
+          <details className="card order-share">
+            <summary>{zh.order.shareHint}</summary>
+            <Link href={shareUrl} className="text-link">{shareUrl}</Link>
+          </details>
         </div>
       </div>
     </div>

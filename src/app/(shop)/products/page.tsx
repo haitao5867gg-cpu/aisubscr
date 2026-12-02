@@ -7,6 +7,7 @@ import { ShopSearchForm } from "@/components/ShopSearchForm";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
 import { parseListPage } from "@/lib/list-page";
+import { checkoutMethods } from "@/lib/payments";
 import { getActiveProducts } from "@/lib/public-content";
 import { pageMeta } from "@/lib/seo";
 
@@ -40,6 +41,7 @@ export default async function ProductsPage({
     searchParams,
   ]);
   const type = params.type === "subscription" || params.type === "one-time" ? params.type : "all";
+  const demo = checkoutMethods().includes("MOCK");
   const query = typeof params.q === "string" ? params.q.trim().slice(0, 80) : "";
   const sort = params.sort === "price-low" || params.sort === "price-high" ? params.sort : "default";
   const keyword = query.toLowerCase();
@@ -74,7 +76,8 @@ export default async function ProductsPage({
     <div className="store-catalog">
       <header className="store-page-intro">
         <h1 className="page-title">{t.storefront.catalogTitle}</h1>
-        <p className="page-desc">{t.storefront.catalogLead}</p>
+        <p className="page-desc">{demo ? t.pilot.sampleLead : t.storefront.catalogLead}</p>
+        {demo && <Link className="btn btn-secondary pilot-catalog-link" href="/claude-pro">{t.pilot.viewPlan}</Link>}
       </header>
       <div className="card catalog-tools">
         <nav className="catalog-types" aria-label={t.storefront.catalogFilter}>

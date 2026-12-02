@@ -2,66 +2,109 @@
 
 import { useState } from "react";
 import { useDict } from "@/components/LocaleProvider";
+import type { PaymentMethod } from "@/lib/payments";
+import { useClientReady } from "./useClientReady";
 
-export function PayPanel({ orderId }: { orderId: string }) {
-  const zh = useDict();
-  const [method, setMethod] = useState<"WECHAT" | "ALIPAY" | "MOCK">("WECHAT");
+type Props = {
+  orderId: string;
+  methods: PaymentMethod[];
+  awaitingConfirmation: boolean;
+};
+
+export function PayPanel({ orderId, methods, awaitingConfirmation }: Props) {
+  const t = useDict();
+  const ready = useClientReady();
+  const [method, setMethod] = useState(methods[0]);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [needsCheck, setNeedsCheck] = useState(awaitingConfirmation);
+  const [notice, setNotice] = useState("");
+  const orderUrl = "/api/orders/" + encodeURIComponent(orderId);
+  const labels = { WECHAT: t.payment.wechat, ALIPAY: t.payment.alipay, MOCK: t.common.mockPay };
+
+  function showOrder(paid: boolean) {
+    const url = new URL(window.location.href);
+    if (paid) url.searchParams.set("paid", "1");
+    window.location.replace(url);
+  }
+
+  async function checkPayment() {
+    setNeedsCheck(true);
+    setBusy(true);
+    setNotice("");
+    try {
+      const response = await fetch(orderUrl, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
+      const data = await response.json();
+      const order = data.order;
+      if (!response.ok || typeof order?.status !== "string") throw new Error("PAYMENT_STATUS_UNAVAILABLE");
+      const demoInProgress = order.status === "PAYING"
+        && (order.paymentProvider === "MOCK" || (!order.paymentProvider && methods.includes("MOCK")));
+      if (order.status === "PENDING" || demoInProgress) {
+        setNeedsCheck(false);
+        setNotice(t.payment.canRetry);
+      } else if (order.status === "PAYING") {
+        setNotice(t.payment.awaitingResult);
+      } else {
+        showOrder(order.status === "PAID" || order.status === "COMPLETED");
+      }
+    } catch {
+      setNotice(t.payment.statusUnavailable);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function pay() {
     setBusy(true);
-    setError("");
-    const res = await fetch(`/api/orders/${orderId}/pay`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ method }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      setBusy(false);
-      setError(data.error || zh.payment.payFailed);
-      return;
-    }
-    const redirectUrl = typeof data.payment?.redirectUrl === "string" ? data.payment.redirectUrl : "";
-    // Same-origin MOCK completion is a POST so a cross-site navigation cannot pay the order.
-    if (redirectUrl.startsWith("/") && !redirectUrl.startsWith("//")) {
-      const done = await fetch(redirectUrl, { method: "POST" });
-      const payload = await done.json().catch(() => ({}));
-      if (!done.ok) {
+    setNotice("");
+    try {
+      const response = await fetch(orderUrl + "/pay", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ method }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      const data = await response.json();
+      if (response.status === 501) {
+        setNotice(data.error || t.payment.notReady);
         setBusy(false);
-        setError(payload.error || zh.payment.payFailed);
         return;
       }
-      window.location.href = typeof payload.redirect === "string" ? payload.redirect : `/orders/${orderId}?paid=1`;
-      return;
+      if (!response.ok || !data.payment?.redirectUrl) throw new Error("PAYMENT_START_UNCERTAIN");
+      const destination = new URL(data.payment.redirectUrl, window.location.origin);
+      if (data.payment.mocked === true) {
+        if (destination.origin !== window.location.origin || destination.pathname !== orderUrl + "/mock-pay") {
+          throw new Error("INVALID_DEMO_PAYMENT");
+        }
+        const done = await fetch(destination, { method: "POST", signal: AbortSignal.timeout(15_000) });
+        if (!done.ok) throw new Error("MOCK_PAYMENT_UNCERTAIN");
+        showOrder(true);
+        return;
+      }
+      if (destination.protocol !== "https:") throw new Error("INVALID_PAYMENT_REDIRECT");
+      window.location.assign(destination);
+    } catch {
+      await checkPayment();
     }
-    window.location.href = redirectUrl;
   }
 
   return (
-    <div className="card stack" style={{ padding: "1.25rem" }}>
-      <h2 style={{ margin: 0, fontSize: "1.1rem" }}>{zh.payment.title}</h2>
-      <div className="alert alert-mock">{zh.payment.mockNote}</div>
-      {(
-        [
-          ["WECHAT", zh.payment.wechat],
-          ["ALIPAY", zh.payment.alipay],
-          ["MOCK", zh.payment.mock],
-        ] as const
-      ).map(([value, label]) => (
+    <section className="card stack" style={{ padding: "1.25rem" }} aria-labelledby="pay-title" aria-busy={busy}>
+      <h2 id="pay-title" style={{ margin: 0, fontSize: "1.1rem" }}>{t.payment.title}</h2>
+      {methods.includes("MOCK") && <div className="alert alert-mock">{t.payment.mockNote}</div>}
+      {methods.length > 1 && methods.map((value) => (
         <label key={value} className="pay-option">
-          <span className="row" style={{ margin: 0 }}>
-            <input type="radio" checked={method === value} onChange={() => setMethod(value)} />
-            {label}
+          <span className="row">
+            <input type="radio" name="payment-method" checked={method === value} disabled={busy || needsCheck} onChange={() => setMethod(value)} />
+            {labels[value]}
           </span>
-          {value === "MOCK" ? <span className="badge badge-mock">{zh.common.mockPay}</span> : null}
         </label>
       ))}
-      {error && <div className="alert alert-danger" role="alert">{error}</div>}
-      <button className="btn btn-primary" disabled={busy} onClick={pay}>
-        {busy ? zh.common.loading : zh.order.pay}
+      {(notice || needsCheck) && (
+        <div className="alert alert-info" role="status">{notice || t.payment.awaitingResult}</div>
+      )}
+      <button className="btn btn-primary" disabled={!ready || busy} onClick={needsCheck ? checkPayment : pay}>
+        {busy ? t.common.loading : needsCheck ? t.payment.checkStatus : t.order.pay}
       </button>
-    </div>
+    </section>
   );
 }

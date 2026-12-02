@@ -1,36 +1,41 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useDict } from "@/components/LocaleProvider";
+import { useCartActions } from "./CartActions";
+import { useClientReady } from "./useClientReady";
 
 export function CartLineControls({ productId, quantity }: { productId: string; quantity: number }) {
   const zh = useDict();
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  const [refreshing, startTransition] = useTransition();
+  const { busy, run, replaceLines, reload } = useCartActions();
+  const ready = useClientReady();
   const [error, setError] = useState("");
-  const updating = busy || refreshing;
+  const updating = !ready || busy;
 
-  async function setQty(next: number) {
-    setBusy(true);
-    setError("");
-    try {
-      const res = await fetch("/api/cart", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productId, quantity: Math.max(0, next) }),
-      });
-      if (!res.ok) {
-        setError(zh.shop.cartUpdateFailed);
-        return;
+  function setQty(next: number) {
+    run(async () => {
+      setError("");
+      try {
+        const res = await fetch("/api/cart", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ productId, quantity: Math.max(0, next) }),
+          signal: AbortSignal.timeout(12_000),
+        });
+        const data = await res.json();
+        if (!res.ok || !Array.isArray(data.lines)) {
+          setError(data.error || zh.shop.cartUpdateFailed);
+          return;
+        }
+        replaceLines(data.lines);
+        router.refresh();
+      } catch {
+        setError(zh.common.requestFailed);
+        await reload().catch(() => undefined);
       }
-      startTransition(() => router.refresh());
-    } catch {
-      setError(zh.common.requestFailed);
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   return (

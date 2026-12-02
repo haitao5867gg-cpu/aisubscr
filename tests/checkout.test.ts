@@ -5,6 +5,7 @@ import { POST as pay } from "@/app/api/orders/[id]/pay/route";
 import { POST as createOrder } from "@/app/api/orders/route";
 import { POST as register } from "@/app/api/auth/register/route";
 import { prisma } from "@/lib/db";
+import { checkoutCartKey } from "@/lib/checkout";
 import { claimPayableOrder } from "@/lib/payments/claim";
 import { confirmOrderPayment } from "@/lib/payments/confirm";
 import { resetCookieJar } from "./cookie-jar";
@@ -12,6 +13,28 @@ import { jsonRequest, nextIp, routeContext } from "./http";
 
 beforeEach(() => {
   resetCookieJar();
+});
+
+it("keeps inventory and coupon usage unchanged when the confirmed total is stale", async () => {
+  const ip = nextIp();
+  const email = `stale-quote-${Date.now()}@example.com`;
+  expect((await register(jsonRequest("/api/auth/register", { ip, body: { email, password: "secret12" } }))).status).toBe(200);
+  const product = await prisma.product.create({
+    data: { name: "报价测试", description: "仅用于测试", priceCents: 9900, stock: 3 },
+  });
+  const coupon = await prisma.coupon.create({
+    data: { code: `QUOTE${Date.now()}`, kind: "PERCENT", percentOff: 10, maxUses: 1 },
+  });
+  const selection = { productId: product.id, quantity: 2, unitPriceCents: product.priceCents };
+  expect((await addToCart(jsonRequest("/api/cart", { ip, body: selection }))).status).toBe(200);
+  const response = await createOrder(jsonRequest("/api/orders", {
+    ip,
+    body: { expected: { cartKey: checkoutCartKey([selection]), totalCents: 18_810 }, couponCode: coupon.code },
+  }));
+  expect(response.status).toBe(409);
+  expect(await prisma.product.findUnique({ where: { id: product.id } })).toMatchObject({ stock: 3 });
+  expect(await prisma.couponRedemption.count({ where: { couponId: coupon.id } })).toBe(0);
+  expect(await prisma.order.count({ where: { user: { email } } })).toBe(0);
 });
 
 it("checks out a cart with mock pay and ignores a repeated confirmation", async () => {

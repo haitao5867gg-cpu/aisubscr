@@ -124,11 +124,24 @@ model Order {
   items           OrderItem[]
   tickets         Ticket[]
   redemption      CouponRedemption?
+  delivery        OrderDelivery?
 
   @@index([userId, createdAt])
   @@index([userId, status, createdAt])
   @@index([status, createdAt])
   @@index([status, expiresAt])
+}
+
+model OrderDelivery {
+  orderId            String    @id
+  order              Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  estimatedAt        DateTime?
+  publishedAt        DateTime?
+  planName           String?
+  subscriptionEndsAt DateTime?
+  instructions       String?
+  confirmedAt        DateTime?
+  version            Int       @default(0)
 }
 
 /// One row per provider event. Retries of the same event do not pay twice.

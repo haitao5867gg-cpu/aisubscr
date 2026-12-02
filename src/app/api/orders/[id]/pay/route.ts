@@ -4,7 +4,7 @@ import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
 import { prisma } from "@/lib/db";
 import { expireOrderIfDue } from "@/lib/order-expiry";
-import { getPaymentProvider, PaymentProviderNotReadyError, type PaymentMethod } from "@/lib/payments";
+import { checkoutMethods, getPaymentProvider, PaymentProviderNotReadyError } from "@/lib/payments";
 import { claimPayableOrder } from "@/lib/payments/claim";
 import { getSession } from "@/lib/session";
 import { siteUrl } from "@/lib/site";
@@ -31,8 +31,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: t.payment.payFailed }, { status: 400 });
-  const method = parsed.data.method as PaymentMethod;
+  const method = parsed.data.method;
+  const methods = checkoutMethods();
   const provider = getPaymentProvider(method);
+  const resumeDemo = order.status === "PAYING" && order.paymentProvider === "MOCK" && provider.name === "MOCK";
+  if (!methods.includes("MOCK") && !methods.includes(method) && !resumeDemo) {
+    return NextResponse.json({ error: t.payment.notReady }, { status: 501 });
+  }
+  const paymentDetails = { paymentMethod: method, paymentProvider: provider.name };
+  const moved = await claimPayableOrder(order.id, paymentDetails);
+  if (moved.count !== 1) {
+    return NextResponse.json({ error: t.payment.checkStatus }, { status: 409 });
+  }
   try {
     const result = await provider.createPayment({
       orderId: order.id,
@@ -42,16 +52,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       returnUrl: `${siteUrl()}/orders/${order.id}`,
       notifyUrl: `${siteUrl()}/api/payments/notify/${provider.name.toLowerCase()}`,
     });
-    const moved = await claimPayableOrder(order.id, {
-      paymentMethod: method,
-      paymentProvider: result.provider,
-    });
-    if (moved.count !== 1) {
-      return NextResponse.json({ error: t.payment.payFailed }, { status: 409 });
-    }
     return NextResponse.json({ payment: result });
   } catch (error) {
     if (error instanceof PaymentProviderNotReadyError) {
+      // This error is raised before contacting the gateway, so the claim can be released.
+      await prisma.order.updateMany({
+        where: { id, status: "PAYING", ...paymentDetails },
+        data: { status: "PENDING", paymentMethod: null, paymentProvider: null },
+      });
       return NextResponse.json({ error: t.payment.notReady }, { status: 501 });
     }
     throw error;
