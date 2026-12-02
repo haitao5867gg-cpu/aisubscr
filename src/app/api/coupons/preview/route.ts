@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
 import { clientIp } from "@/lib/client-ip";
+import { checkoutCartKey } from "@/lib/checkout";
 import { couponErrorMessage, isCouponError, quoteCoupon } from "@/lib/coupons";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/session";
@@ -56,13 +57,18 @@ export async function POST(req: NextRequest) {
     where: { id: { in: [...merged.keys()] }, active: true },
   });
   if (products.length !== merged.size) return NextResponse.json({ error: t.shop.productMissing }, { status: 400 });
-  const subtotalCents = products.reduce((sum, product) => sum + product.priceCents * (merged.get(product.id) ?? 0), 0);
+  const items = products.map((product) => ({
+    productId: product.id,
+    quantity: merged.get(product.id)!,
+    unitPriceCents: product.priceCents,
+  }));
+  const subtotalCents = items.reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0);
 
   try {
     const quote = await prisma.$transaction((tx) =>
       quoteCoupon(tx, { code: parsed.data.code, userId: session.userId!, subtotalCents }),
     );
-    return NextResponse.json({ quote });
+    return NextResponse.json({ quote, cartKey: checkoutCartKey(items) });
   } catch (error) {
     if (isCouponError(error)) {
       return NextResponse.json({ error: couponErrorMessage(error.message, t) ?? t.coupon.invalid }, { status: 400 });

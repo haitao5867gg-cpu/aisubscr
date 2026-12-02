@@ -12,12 +12,14 @@ export function PurchasePanel({
   isSubscription,
   loggedIn,
   inStock = true,
+  demo,
 }: {
   productId: string;
   priceCents: number;
   isSubscription: boolean;
   loggedIn: boolean;
   inStock?: boolean;
+  demo: boolean;
 }) {
   const zh = useDict();
   const unit = isSubscription ? zh.shop.periodCount : zh.shop.qtyCount;
@@ -95,7 +97,7 @@ export function PurchasePanel({
           </Link>
         </div>
       ) : null}
-      <div className="badge badge-mock">{zh.common.mockPay}</div>
+      {demo && <div className="badge badge-mock">{zh.common.mockPay}</div>}
     </aside>
   );
 }

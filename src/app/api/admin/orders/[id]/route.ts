@@ -49,9 +49,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   }
   const current = await prisma.order.findUnique({
     where: { id },
-    include: { user: { select: { email: true } }, items: { select: { productName: true, quantity: true } } },
+    include: { user: { select: { email: true } }, items: { select: { productName: true, quantity: true } }, delivery: true },
   });
   if (!current) return NextResponse.json({ error: t.admin.orderMissing }, { status: 404 });
+  if (parsed.data.status === "COMPLETED" && current.delivery) {
+    return NextResponse.json({ error: t.delivery.buyerConfirms, status: 409 });
+  }
   if (current.status === parsed.data.status || !canAdminSet(current.status, parsed.data.status)) {
     return NextResponse.json({ error: t.admin.invalidTransition }, { status: 400 });
   }
@@ -67,7 +70,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   try {
     order = await prisma.$transaction(async (tx) => {
       const updated = await tx.order.updateMany({
-        where: { id, status: current.status },
+        where: { id, status: current.status, ...(parsed.data.status === "COMPLETED" && { delivery: { is: null } }) },
         data,
       });
       if (updated.count !== 1) throw new Error("CONFLICT");

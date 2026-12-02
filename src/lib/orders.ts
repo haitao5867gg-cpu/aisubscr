@@ -1,5 +1,6 @@
 import { writeAudit } from "./audit";
 import { lineQuantity, MAX_LINE_QUANTITY } from "./catalog";
+import { checkoutCartKey, type CheckoutQuote } from "./checkout";
 import { reserveCoupon } from "./coupons";
 import { prisma } from "./db";
 import { orderExpiresAt, resolveExpireMinutes } from "./order-expiry";
@@ -17,7 +18,7 @@ export function generateOrderNo() {
 export async function createOrderFromItems(
   userId: string,
   items: { productId: string; quantity: number }[],
-  opts?: { isRenewal?: boolean; parentOrderId?: string; couponCode?: string | null },
+  opts?: { isRenewal?: boolean; parentOrderId?: string; couponCode?: string | null; expected?: CheckoutQuote },
 ) {
   if (!items.length) throw new Error("EMPTY_CART");
 
@@ -55,6 +56,10 @@ export async function createOrderFromItems(
       };
     });
 
+    if (opts?.expected && checkoutCartKey(orderItems) !== opts.expected.cartKey) {
+      throw new Error("CHECKOUT_CHANGED");
+    }
+
     for (const item of orderItems) {
       const product = productMap.get(item.productId)!;
       if (product.stock === null) continue;
@@ -69,6 +74,8 @@ export async function createOrderFromItems(
       ? await reserveCoupon(tx, { code: couponCode, userId, subtotalCents })
       : null;
     const discountCents = reserved?.discountCents ?? 0;
+    const totalCents = subtotalCents - discountCents;
+    if (opts?.expected && totalCents !== opts.expected.totalCents) throw new Error("CHECKOUT_CHANGED");
     const settings = await tx.siteSetting.findUnique({
       where: { id: "default" },
       select: { orderExpireMinutes: true },
@@ -81,7 +88,7 @@ export async function createOrderFromItems(
         userId,
         subtotalCents,
         discountCents,
-        totalCents: subtotalCents - discountCents,
+        totalCents,
         couponCode: reserved?.code ?? null,
         couponId: reserved?.couponId ?? null,
         expiresAt,
@@ -89,6 +96,7 @@ export async function createOrderFromItems(
         isRenewal: opts?.isRenewal ?? false,
         parentOrderId: opts?.parentOrderId,
         items: { create: orderItems },
+        delivery: { create: {} },
       },
       include: { items: true },
     });

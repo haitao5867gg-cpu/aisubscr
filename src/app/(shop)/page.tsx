@@ -7,6 +7,7 @@ import { PlanCard } from "@/components/PlanCard";
 import { ShopIcon, type ShopIconName } from "@/components/ShopIcon";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
+import { checkoutMethods } from "@/lib/payments";
 import { getActiveProducts, getPublicSettings } from "@/lib/public-content";
 import { organizationJsonLd, pageMeta } from "@/lib/seo";
 import { siteUrl, telegramSupportUrl } from "@/lib/site";
@@ -16,6 +17,9 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = getDict(await getLocale());
+  if (checkoutMethods().includes("MOCK")) {
+    return pageMeta({ title: t.pilot.name, description: t.pilot.homeLead, path: "/" });
+  }
   return pageMeta({ title: t.seo.homeTitle, description: t.seo.homeDescription, path: "/" });
 }
 
@@ -26,6 +30,7 @@ export default async function HomePage() {
     getPublicSettings(),
   ]);
   const products = catalog.slice(0, 6);
+  const demo = checkoutMethods().includes("MOCK");
   const origin = siteUrl();
   const links: { href: string; icon: ShopIconName; title: string; description: string }[] = [
     { href: "/orders", icon: "order", title: t.nav.orders, description: t.storefront.ordersLead },
@@ -45,11 +50,18 @@ export default async function HomePage() {
       />
       <section className="store-hero">
         <div className="store-hero-copy">
-          <h1>{t.storefront.heroLead}<br /><span>{t.storefront.heroFocus}</span></h1>
-          <p>{t.storefront.heroDescription}</p>
+          {demo && <span className="badge badge-mock pilot-status">{t.pilot.stage}</span>}
+          {demo
+            ? <h1>{t.pilot.name}</h1>
+            : <h1>{t.storefront.heroLead}<br /><span>{t.storefront.heroFocus}</span></h1>}
+          <p>{demo ? t.pilot.homeLead : t.storefront.heroDescription}</p>
           <div className="store-hero-actions">
-            <Link href="/products" className="btn btn-primary">{t.storefront.browse}</Link>
-            <Link href="/help" className="btn btn-secondary">{t.help.title}</Link>
+            <Link href={demo ? "/claude-pro" : "/products"} className="btn btn-primary">
+              {demo ? t.pilot.viewPlan : t.storefront.browse}
+            </Link>
+            <Link href={demo ? "/products" : "/help"} className="btn btn-secondary">
+              {demo ? t.pilot.sampleOrders : t.help.title}
+            </Link>
           </div>
           <a
             className="store-hero-support text-link"
@@ -75,8 +87,8 @@ export default async function HomePage() {
       <section className="store-section" aria-labelledby="featured-title">
         <div className="store-section-head">
           <div>
-            <h2 id="featured-title">{t.storefront.catalogTitle}</h2>
-            <p>{t.storefront.catalogLead}</p>
+            <h2 id="featured-title">{demo ? t.pilot.sampleCatalog : t.storefront.catalogTitle}</h2>
+            <p>{demo ? t.pilot.sampleLead : t.storefront.catalogLead}</p>
           </div>
           <Link href="/products" className="btn btn-secondary">{t.storefront.allProductsLink}</Link>
         </div>

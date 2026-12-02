@@ -418,6 +418,8 @@
 .cart-line-controls button:disabled { opacity: .55; cursor: wait; }
 .storefront .coupon-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
 .storefront .coupon-row .input { width: 100%; min-height: 44px; }
+.checkout-payable { border-top: 1px solid var(--border-soft); padding-top: .75rem; }
+.checkout-payable .plan-price { font-size: 1.45rem; white-space: normal; overflow-wrap: anywhere; text-align: end; }
 
 .store-auth {
   margin: clamp(.2rem, 2.5vw, 1.8rem) auto 0;
@@ -725,3 +727,31 @@
 @media (max-width: 700px) {
   .guide-flow { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
 }
+
+.pilot-status { align-self: start; margin-bottom: .65rem; }
+.pilot-intro { margin-bottom: 0; }
+.pilot-actions, .pilot-catalog-link { margin-top: 1rem; }
+.pilot-facts, .delivery-details { margin: 0; display: grid; gap: .55rem; }
+.pilot-facts { margin-top: .75rem; }
+.pilot-facts > div, .delivery-details > div {
+  display: flex;
+  justify-content: space-between;
+  gap: .25rem 1rem;
+  flex-wrap: wrap;
+}
+.pilot-facts dt, .delivery-details dt { color: var(--muted); }
+.pilot-facts dd, .delivery-details dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.order-delivery { padding: clamp(1rem, 2.7vw, 1.5rem); border-color: var(--primary); gap: .8rem; }
+.order-delivery h2 { font-size: 1.2rem; margin: 0; }
+.order-delivery p { margin: 0; }
+.order-delivery .money-row strong { white-space: normal; text-align: end; }
+.delivery-instructions { white-space: pre-wrap; overflow-wrap: anywhere; }
+.delivery-checklist { border: 0; padding: 0; margin: 0; min-width: 0; }
+.delivery-checklist legend { font-weight: 650; }
+.delivery-checklist label { display: flex; align-items: center; min-height: 44px; gap: .65rem; cursor: pointer; }
+.delivery-checklist input { width: 18px; height: 18px; margin: 0; accent-color: var(--primary); }
+.delivery-help { display: inline-flex; align-items: center; min-height: 44px; align-self: start; }
+#order-support { scroll-margin-block-start: calc(var(--header-height) + 12px); }
+.order-share { padding: 0 1rem; overflow-wrap: anywhere; }
+.order-share summary { padding-block: .65rem; min-height: 44px; cursor: pointer; }
+.order-share > a { display: inline-block; margin-bottom: .65rem; }

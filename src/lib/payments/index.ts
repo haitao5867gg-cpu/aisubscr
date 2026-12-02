@@ -21,6 +21,11 @@ export function getPaymentProvider(method: PaymentMethod): PaymentProvider {
   return mockPaymentProvider;
 }
 
+export function checkoutMethods(): PaymentMethod[] {
+  const methods = (["WECHAT", "ALIPAY"] as const).filter((method) => getPaymentProvider(method).name === method);
+  return methods.length ? methods : ["MOCK"];
+}
+
 export function getProviderByName(name: string): PaymentProvider | null {
   const key = name.trim().toUpperCase();
   if (key === "MOCK" || key === "WECHAT" || key === "ALIPAY") return byName[key];

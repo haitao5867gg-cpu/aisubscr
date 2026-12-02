@@ -35,20 +35,12 @@ export default async function ContactPage() {
     <div className="store-help">
       <header className="store-page-intro">
         <h1 className="page-title">{t.contact.title}</h1>
-        <p className="page-desc">{t.storefront.supportLead}</p>
+        <p className="page-desc">{t.pilot.supportLead}</p>
       </header>
       <div className="support-grid">
         <section className="card support-card">
-          <span className="service-icon"><ShopIcon name="chat" /></span>
-          <h2>{t.nav.tickets}</h2>
-          <p>{t.storefront.ticketLead}</p>
-          <div className="row support-actions">
-            <Link href="/tickets/new" className="btn btn-primary">{t.ticket.newTicket}</Link>
-            <Link href="/tickets" className="btn btn-secondary">{t.storefront.supportAction}</Link>
-          </div>
-        </section>
-        <section className="card support-card">
-          <h2>{t.contact.title}</h2>
+          <h2>{t.pilot.beforePurchase}</h2>
+          <p>{t.pilot.beforePurchaseLead}</p>
           <a className="btn btn-secondary" href={telegramSupportUrl} target="_blank" rel="noopener noreferrer">
             <ShopIcon name="chat" />
             {t.storefront.telegramSupport}
@@ -67,6 +59,15 @@ export default async function ContactPage() {
             // eslint-disable-next-line @next/next/no-img-element
             <img src={qrImage} alt={t.contact.qr} width={180} height={180} className="support-qr" />
           )}
+        </section>
+        <section className="card support-card">
+          <span className="service-icon"><ShopIcon name="chat" /></span>
+          <h2>{t.nav.tickets}</h2>
+          <p>{t.pilot.afterPurchaseLead}</p>
+          <div className="row support-actions">
+            <Link href="/tickets/new" className="btn btn-primary">{t.ticket.newTicket}</Link>
+            <Link href="/tickets" className="btn btn-secondary">{t.storefront.supportAction}</Link>
+          </div>
         </section>
       </div>
     </div>

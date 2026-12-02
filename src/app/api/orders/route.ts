@@ -20,6 +20,11 @@ const checkoutItems = z
   )
   .max(30);
 
+const checkoutExpectation = z.object({
+  cartKey: z.string().min(1).max(6000),
+  totalCents: z.number().int().nonnegative(),
+}).optional();
+
 export async function GET() {
   const t = getDict(await getLocale());
   const session = await getSession();
@@ -41,9 +46,11 @@ export async function POST(req: NextRequest) {
   if (!session.isLoggedIn || !session.userId) {
     return NextResponse.json({ error: t.auth.loginFailed }, { status: 401 });
   }
+  const body = await req.json().catch(() => ({}));
+  const record = typeof body === "object" && body ? (body as Record<string, unknown>) : {};
+  const expected = checkoutExpectation.safeParse(record.expected);
+  if (!expected.success) return NextResponse.json({ error: t.shop.quoteChanged }, { status: 400 });
   try {
-    const body = await req.json().catch(() => ({}));
-    const record = typeof body === "object" && body ? (body as Record<string, unknown>) : {};
     let items = session.cart || [];
     if (Array.isArray(record.items) && record.items.length > 0) {
       const parsed = checkoutItems.safeParse(record.items);
@@ -52,7 +59,7 @@ export async function POST(req: NextRequest) {
     }
     if (!items.length) return NextResponse.json({ error: t.cart.empty }, { status: 400 });
     const couponCode = typeof record.couponCode === "string" ? record.couponCode : "";
-    const order = await createOrderFromItems(session.userId, items, { couponCode });
+    const order = await createOrderFromItems(session.userId, items, { couponCode, expected: expected.data });
     session.cart = [];
     await session.save();
     refreshPublic("catalog");
@@ -61,6 +68,9 @@ export async function POST(req: NextRequest) {
   } catch (e: unknown) {
     const code = e instanceof Error ? e.message : "";
     const couponMessage = isCouponError(e) ? couponErrorMessage(code, t) : null;
+    if (code === "CHECKOUT_CHANGED" || (expected.data && couponMessage)) {
+      return NextResponse.json({ error: couponMessage || t.shop.quoteChanged }, { status: 409 });
+    }
     const known =
       Boolean(couponMessage) ||
       code === "PRODUCT_NOT_FOUND" ||

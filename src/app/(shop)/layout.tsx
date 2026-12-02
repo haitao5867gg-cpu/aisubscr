@@ -4,7 +4,7 @@ import { Footer } from "@/components/Footer";
 import { SupportFab } from "@/components/SupportFab";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
-import { getPaymentProvider } from "@/lib/payments";
+import { checkoutMethods } from "@/lib/payments";
 import { getPublicSettings } from "@/lib/public-content";
 import "./storefront.css";
 
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function ShopLayout({ children }: { children: React.ReactNode }) {
   const [settings, t] = await Promise.all([getPublicSettings(), getLocale().then(getDict)]);
   const email = settings?.supportEmail?.trim();
-  const demo = getPaymentProvider("WECHAT").name === "MOCK" && getPaymentProvider("ALIPAY").name === "MOCK";
+  const demo = checkoutMethods().includes("MOCK");
 
   return (
     <div className="storefront">

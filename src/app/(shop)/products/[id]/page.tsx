@@ -8,6 +8,7 @@ import { ShopIcon } from "@/components/ShopIcon";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
 import { inStock } from "@/lib/catalog";
+import { checkoutMethods } from "@/lib/payments";
 import { getActiveProduct, getPublicSettings } from "@/lib/public-content";
 import { pageMeta, productJsonLd } from "@/lib/seo";
 import { getSession } from "@/lib/session";
@@ -32,6 +33,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
   ]);
   if (!product) notFound();
   const available = inStock(product);
+  const demo = checkoutMethods().includes("MOCK");
 
   return (
     <div>
@@ -71,6 +73,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
           isSubscription={product.isSubscription}
           loggedIn={Boolean(session.isLoggedIn)}
           inStock={available}
+          demo={demo}
         />
         <div className="detail-main stack">
           <section className="card detail-product-copy">

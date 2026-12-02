@@ -1,12 +1,17 @@
 import { prisma } from "../db";
 
-/** Move an order to PAYING only while it is still unpaid. A cancel or expiry in between does not reopen it. */
+/** Only an unpaid order can start a live payment. A demo payment can be retried safely. */
 export function claimPayableOrder(
   orderId: string,
   data: { paymentMethod: string; paymentProvider: string },
 ) {
   return prisma.order.updateMany({
-    where: { id: orderId, status: { in: ["PENDING", "PAYING"] } },
+    where: {
+      id: orderId,
+      OR: data.paymentProvider === "MOCK"
+        ? [{ status: "PENDING" }, { status: "PAYING", OR: [{ paymentProvider: "MOCK" }, { paymentProvider: null }] }]
+        : [{ status: "PENDING" }],
+    },
     data: { ...data, status: "PAYING" },
   });
 }

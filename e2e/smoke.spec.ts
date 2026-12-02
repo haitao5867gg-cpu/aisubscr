@@ -18,7 +18,10 @@ test("home, health, plans redirect, structured data, and unknown paths", async (
   expect(organization).toContain("aisubscr");
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/brand\/storefront-share-202612\.png$/);
 
-  await page.getByRole("link", { name: "浏览商品", exact: true }).first().click();
+  await page.getByRole("link", { name: "查看试点说明", exact: true }).click();
+  await expect(page).toHaveURL(/\/claude-pro$/);
+  await expect(page.getByText("暂未开放购买", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "体验示例订单", exact: true }).click();
   await expect(page).toHaveURL(/\/products$/);
 
   const legacyCatalog = await request.get("/plans", { maxRedirects: 0 });
@@ -168,7 +171,7 @@ test("footer, help, policies, and contact are linked", async ({ page }) => {
   await expect(page.getByText("示例公告")).toBeVisible();
   await page.getByRole("link", { name: "服务条款" }).click();
   await expect(page).toHaveURL(/\/terms$/);
-  await expect(page.getByRole("note")).toContainText("占位文本");
+  await expect(page.getByRole("note")).toContainText("试点预览和演示订单");
   await page.goto("/privacy");
   await expect(page.getByRole("heading", { name: "隐私政策" })).toBeVisible();
   await page.goto("/refund");
@@ -183,8 +186,8 @@ test("footer, help, policies, and contact are linked", async ({ page }) => {
 test("the language switch changes the home page copy", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "English" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("AI subscription");
-  await expect(page.getByRole("link", { name: "Browse products", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Claude Pro pilot");
+  await expect(page.getByRole("link", { name: "View pilot details", exact: true })).toBeVisible();
   await page.goto("/products");
   await expect(page.getByRole("button", { name: "English" })).toHaveAttribute("aria-pressed", "true");
   await page.goto("/help");

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { formatRmb } from "@/lib/money";
 import { formatShanghai } from "@/lib/admin-stats";
 import { AdminOrderActions } from "@/components/AdminOrderActions";
+import { AdminDeliveryForm } from "@/components/AdminDeliveryForm";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
@@ -25,9 +26,14 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
   const { id } = await params;
   const order = await prisma.order.findUnique({
     where: { id },
-    include: { user: { select: { id: true, email: true, name: true } }, items: true },
+    include: { user: { select: { id: true, email: true, name: true } }, items: true, delivery: true },
   });
   if (!order) notFound();
+  const confirmedAt = order.delivery?.confirmedAt;
+  const confirmationTime = order.paidAt && confirmedAt
+    ? new Intl.NumberFormat(locale === "zh" ? "zh-CN" : "en-US", { style: "unit", unit: "minute", maximumFractionDigits: 1 })
+      .format(Math.max(0, (confirmedAt.getTime() - order.paidAt.getTime()) / 60_000))
+    : null;
   const logs = await prisma.auditLog.findMany({
     where: { targetType: "order", targetId: order.id },
     orderBy: { createdAt: "desc" },
@@ -70,8 +76,24 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
             </li>
           ))}
         </ul>
-        <AdminOrderActions orderId={order.id} status={order.status} />
+        {order.delivery?.publishedAt && <div>{zh.delivery.deliveredAt} · {formatShanghai(order.delivery.publishedAt, locale)}</div>}
+        {confirmedAt && <div>{zh.delivery.confirmedAt} · {formatShanghai(confirmedAt, locale)}</div>}
+        {confirmationTime && <div>{zh.delivery.confirmationTime} · {confirmationTime}</div>}
+        <AdminOrderActions orderId={order.id} status={order.status} tracksDelivery={Boolean(order.delivery)} />
       </div>
+      {order.status === "PAID" && (
+        <AdminDeliveryForm
+          key={order.delivery?.version ?? 0}
+          orderId={order.id}
+          version={order.delivery?.version ?? 0}
+          published={Boolean(order.delivery?.publishedAt)}
+          requiresExpiry={order.items.some((item) => item.isSubscription)}
+          estimatedAt={order.delivery?.estimatedAt?.toISOString() ?? null}
+          subscriptionEndsAt={order.delivery?.subscriptionEndsAt?.toISOString() ?? null}
+          planName={order.delivery?.planName ?? order.items[0]?.productName ?? ""}
+          instructions={order.delivery?.instructions ?? ""}
+        />
+      )}
       {logs.length > 0 && (
         <section className="stack">
           <h2 style={{ margin: 0, fontSize: "1.05rem" }}>{zh.admin.audit}</h2>
