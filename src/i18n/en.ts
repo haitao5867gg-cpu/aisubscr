@@ -207,8 +207,8 @@ export const en: Dict = {
   pilot: {
     name: "Claude Pro pilot",
     stage: "Purchases are not open yet",
-    homeLead: "The pilot focuses on one subscription period, independent sign-in, plan and expiry checks, and a successful conversation.",
-    viewPlan: "View the Claude Pro pilot",
+    homeLead: "The pilot covers one subscription period. When it opens, your order will show the delivery time, setup instructions, and expiry date.",
+    viewPlan: "View pilot details",
     sampleOrders: "Try a demo order",
     sampleCatalog: "Demo products",
     sampleLead: "Try checkout, delivery confirmation, and support with sample products. Simulated payment charges ¥0.",

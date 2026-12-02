@@ -18,7 +18,7 @@ test("home, health, plans redirect, structured data, and unknown paths", async (
   expect(organization).toContain("aisubscr");
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/brand\/storefront-share-202612\.png$/);
 
-  await page.getByRole("link", { name: "查看 Claude Pro 试点说明", exact: true }).click();
+  await page.getByRole("link", { name: "查看试点说明", exact: true }).click();
   await expect(page).toHaveURL(/\/claude-pro$/);
   await expect(page.getByText("暂未开放购买", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "体验示例订单", exact: true }).click();
@@ -187,7 +187,7 @@ test("the language switch changes the home page copy", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "English" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Claude Pro pilot");
-  await expect(page.getByRole("link", { name: "View the Claude Pro pilot", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "View pilot details", exact: true })).toBeVisible();
   await page.goto("/products");
   await expect(page.getByRole("button", { name: "English" })).toHaveAttribute("aria-pressed", "true");
   await page.goto("/help");

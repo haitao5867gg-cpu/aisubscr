@@ -133,10 +133,9 @@ it("refuses mock completion after a live provider was selected", async () => {
     jsonRequest("/api/orders", { ip, body: { items: [{ productId: product.id, quantity: 1 }] } }),
   );
   const { order } = await created.json();
-  await prisma.order.update({
-    where: { id: order.id },
-    data: { status: "PAYING", paymentProvider: "WECHAT", paymentMethod: "WECHAT" },
-  });
+  expect((await claimPayableOrder(order.id, { paymentMethod: "WECHAT", paymentProvider: "WECHAT" })).count).toBe(1);
+  expect((await claimPayableOrder(order.id, { paymentMethod: "WECHAT", paymentProvider: "WECHAT" })).count).toBe(0);
+  expect((await claimPayableOrder(order.id, { paymentMethod: "MOCK", paymentProvider: "MOCK" })).count).toBe(0);
   const paid = await mockPay(
     jsonRequest(`/api/orders/${order.id}/mock-pay?method=WECHAT`, { ip, method: "POST" }),
     routeContext({ id: order.id }),

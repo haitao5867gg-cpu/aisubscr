@@ -29,7 +29,7 @@ export function DeliveryActions({ orderId, mode, version, demo }: {
     setWorking(true);
     setError("");
     try {
-      const response = await fetch("/api/orders/" + encodeURIComponent(orderId) + "/delivery", {
+      const response = await fetch(`/api/orders/${encodeURIComponent(orderId)}/delivery`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(mode === "demo" ? { action: "demo" } : { action: "confirm", version, checks }),

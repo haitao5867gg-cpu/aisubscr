@@ -43,7 +43,7 @@ export function AdminDeliveryForm({ orderId, version, published, requiresExpiry,
       const input = action === "estimate"
         ? { action, version, estimatedAt: fromShanghaiInput(estimate) }
         : { action, version, planName: plan, subscriptionEndsAt: fromShanghaiInput(expiry), instructions: note };
-      const response = await fetch("/api/admin/orders/" + encodeURIComponent(orderId) + "/delivery", {
+      const response = await fetch(`/api/admin/orders/${encodeURIComponent(orderId)}/delivery`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(input),

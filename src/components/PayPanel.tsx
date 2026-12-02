@@ -18,7 +18,7 @@ export function PayPanel({ orderId, methods, awaitingConfirmation }: Props) {
   const [busy, setBusy] = useState(false);
   const [needsCheck, setNeedsCheck] = useState(awaitingConfirmation);
   const [notice, setNotice] = useState("");
-  const orderUrl = "/api/orders/" + encodeURIComponent(orderId);
+  const id = encodeURIComponent(orderId);
   const labels = { WECHAT: t.payment.wechat, ALIPAY: t.payment.alipay, MOCK: t.common.mockPay };
 
   function showOrder(paid: boolean) {
@@ -32,7 +32,7 @@ export function PayPanel({ orderId, methods, awaitingConfirmation }: Props) {
     setBusy(true);
     setNotice("");
     try {
-      const response = await fetch(orderUrl, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
+      const response = await fetch(`/api/orders/${id}`, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
       const data = await response.json();
       const order = data.order;
       if (!response.ok || typeof order?.status !== "string") throw new Error("PAYMENT_STATUS_UNAVAILABLE");
@@ -57,7 +57,7 @@ export function PayPanel({ orderId, methods, awaitingConfirmation }: Props) {
     setBusy(true);
     setNotice("");
     try {
-      const response = await fetch(orderUrl + "/pay", {
+      const response = await fetch(`/api/orders/${id}/pay`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ method }),
@@ -72,7 +72,7 @@ export function PayPanel({ orderId, methods, awaitingConfirmation }: Props) {
       if (!response.ok || !data.payment?.redirectUrl) throw new Error("PAYMENT_START_UNCERTAIN");
       const destination = new URL(data.payment.redirectUrl, window.location.origin);
       if (data.payment.mocked === true) {
-        if (destination.origin !== window.location.origin || destination.pathname !== orderUrl + "/mock-pay") {
+        if (destination.origin !== window.location.origin || destination.pathname !== `/api/orders/${id}/mock-pay`) {
           throw new Error("INVALID_DEMO_PAYMENT");
         }
         const done = await fetch(destination, { method: "POST", signal: AbortSignal.timeout(15_000) });

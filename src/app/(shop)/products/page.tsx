@@ -77,7 +77,7 @@ export default async function ProductsPage({
       <header className="store-page-intro">
         <h1 className="page-title">{t.storefront.catalogTitle}</h1>
         <p className="page-desc">{demo ? t.pilot.sampleLead : t.storefront.catalogLead}</p>
-        {demo && <Link className="btn btn-secondary pilot-catalog-link" href="/claude-pro">{t.pilot.viewPlan}</Link>}
+        {demo && <Link className="btn btn-secondary pilot-catalog-link" href="/claude-pro">{t.pilot.name}</Link>}
       </header>
       <div className="card catalog-tools">
         <nav className="catalog-types" aria-label={t.storefront.catalogFilter}>

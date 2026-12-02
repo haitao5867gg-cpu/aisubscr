@@ -419,7 +419,7 @@
 .storefront .coupon-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
 .storefront .coupon-row .input { width: 100%; min-height: 44px; }
 .checkout-payable { border-top: 1px solid var(--border-soft); padding-top: .75rem; }
-.checkout-payable .plan-price { font-size: 1.45rem; }
+.checkout-payable .plan-price { font-size: 1.45rem; white-space: normal; overflow-wrap: anywhere; text-align: end; }
 
 .store-auth {
   margin: clamp(.2rem, 2.5vw, 1.8rem) auto 0;

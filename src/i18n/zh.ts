@@ -205,8 +205,8 @@ export const zh = {
   pilot: {
     name: "Claude Pro 试点",
     stage: "暂未开放购买",
-    homeLead: "一期围绕一个订阅周期，验证独立登录、权益与到期时间，以及正常对话。",
-    viewPlan: "查看 Claude Pro 试点说明",
+    homeLead: "计划提供一个订阅周期。开放后，可在订单里查看交付时间、查收指引和到期日。",
+    viewPlan: "查看试点说明",
     sampleOrders: "体验示例订单",
     sampleCatalog: "示例商品",
     sampleLead: "使用示例商品体验结算、交付确认和售后工单。演示付款的实际扣款为 0 元。",
