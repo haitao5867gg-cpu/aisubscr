@@ -62,7 +62,7 @@ test("a failed screenshot leaves earlier uploads available", async ({ page }) =>
   await page.getByRole("button", { name: "搜索", exact: true }).click();
   await page.getByRole("link", { name: /截图上传验证/ }).click();
   await expect(page.getByRole("heading", { name: "截图上传验证", exact: true })).toBeVisible();
-  await page.goBack();
+  await page.getByRole("link", { name: "返回工单列表", exact: true }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/tickets" && url.searchParams.get("q") === "截图上传验证");
   await page.getByRole("navigation", { name: "工单状态" }).getByRole("link", { name: "已解决", exact: true }).click();
   await expect(page.getByText("没有找到匹配的工单")).toBeVisible();

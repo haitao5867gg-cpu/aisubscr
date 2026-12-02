@@ -238,6 +238,8 @@ export const zh = {
     sortDefault: "默认排序",
     sortPriceLow: "价格升序",
     sortPriceHigh: "价格降序",
+    backToOrders: "返回订单列表",
+    backToTickets: "返回工单列表",
     orderFilter: "订单状态",
     orderAll: "全部订单",
     orderUnpaid: "待付款",

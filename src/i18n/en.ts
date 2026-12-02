@@ -240,6 +240,8 @@ export const en: Dict = {
     sortDefault: "Default order",
     sortPriceLow: "Price low to high",
     sortPriceHigh: "Price high to low",
+    backToOrders: "Back to orders",
+    backToTickets: "Back to tickets",
     orderFilter: "Order status",
     orderAll: "All orders",
     orderUnpaid: "Awaiting payment",

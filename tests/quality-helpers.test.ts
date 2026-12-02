@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import { accountReturnPath } from "@/lib/account-return";
 import { lineQuantity, MAX_LINE_QUANTITY } from "@/lib/catalog";
+import { listHref, readListSearch } from "@/lib/list-page";
+import { orderFilters } from "@/lib/order-filters";
 import { paymentMethodLabel } from "@/lib/payment-label";
 import { reviveTimestamp } from "@/lib/public-content";
 
@@ -36,4 +38,15 @@ it("keeps account return links on the store", () => {
   expect(accountReturnPath(["/orders", "/tickets"])).toBe("/account");
   expect(accountReturnPath("https://other.invalid/orders")).toBe("/account");
   expect(accountReturnPath("//other.invalid/orders")).toBe("/account");
+});
+
+it("preserves normalized filters on list and detail links", () => {
+  const { query, status, page } = readListSearch({ q: "  Pro + Max  ", status: "paid", page: "2" }, orderFilters);
+  expect(listHref("/orders", query, status, page)).toBe("/orders?q=Pro+%2B+Max&status=paid&page=2");
+  expect(listHref("/orders/example", query, status, page)).toBe("/orders/example?q=Pro+%2B+Max&status=paid&page=2");
+  expect(readListSearch({ q: ["a", "b"], status: "other", page: "0" }, orderFilters)).toEqual({
+    query: "",
+    status: "",
+    page: 1,
+  });
 });

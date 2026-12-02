@@ -9,11 +9,11 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
 import { prisma } from "@/lib/db";
-import { parseListPage } from "@/lib/list-page";
+import { listHref, readListSearch, type ListSearchParams } from "@/lib/list-page";
 import { formatDay } from "@/lib/renewal";
 import { pageMeta } from "@/lib/seo";
 import { getSession } from "@/lib/session";
-import { TICKET_STATUSES, isTicketStatus } from "@/lib/tickets";
+import { TICKET_STATUSES } from "@/lib/tickets";
 
 export const dynamic = "force-dynamic";
 
@@ -24,26 +24,15 @@ export async function generateMetadata(): Promise<Metadata> {
   return pageMeta({ title: t.seo.ticketsTitle, description: t.seo.ticketsDescription, path: "/tickets", index: false });
 }
 
-function ticketsHref(query: string, status: string, page = 1) {
-  const params = new URLSearchParams();
-  if (query) params.set("q", query);
-  if (status) params.set("status", status);
-  if (page !== 1) params.set("page", String(page));
-  const search = params.toString();
-  return search ? "/tickets?" + search : "/tickets";
-}
-
 export default async function TicketsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string | string[]; status?: string | string[]; page?: string | string[] }>;
+  searchParams: Promise<ListSearchParams>;
 }) {
   const [t, session, params] = await Promise.all([getLocale().then(getDict), getSession(), searchParams]);
-  const query = typeof params.q === "string" ? params.q.trim().slice(0, 80) : "";
-  const status = typeof params.status === "string" && isTicketStatus(params.status) ? params.status : "";
-  const page = parseListPage(params.page);
+  const { query, status, page } = readListSearch(params, TICKET_STATUSES);
   if (!session.isLoggedIn || !session.userId) {
-    redirect("/login?next=" + encodeURIComponent(ticketsHref(query, status, page)));
+    redirect("/login?next=" + encodeURIComponent(listHref("/tickets", query, status, page)));
   }
   const filtered = Boolean(query || status);
   const result = await prisma.ticket.findMany({
@@ -88,7 +77,7 @@ export default async function TicketsPage({
       <div className="card catalog-tools order-tools">
         <nav className="catalog-types" aria-label={t.storefront.ticketFilter}>
           {statuses.map((item) => (
-            <a key={item.id} href={ticketsHref(query, item.id)} aria-current={item.id === status ? "page" : undefined}>
+            <a key={item.id} href={listHref("/tickets", query, item.id)} aria-current={item.id === status ? "page" : undefined}>
               {item.label}
             </a>
           ))}
@@ -105,14 +94,14 @@ export default async function TicketsPage({
       {!tickets.length && (
         <EmptyState
           title={filtered || page > 1 ? t.storefront.ticketNoMatches : t.shop.noTickets}
-          href={page > 1 ? ticketsHref(query, status) : filtered ? "/tickets" : undefined}
+          href={page > 1 ? listHref("/tickets", query, status) : filtered ? "/tickets" : undefined}
           action={page > 1 ? t.storefront.firstPage : filtered ? t.storefront.clearFilters : undefined}
         />
       )}
       {tickets.length > 0 && (
         <div className="card account-list">
           {tickets.map((ticket) => (
-            <a key={ticket.id} href={"/tickets/" + ticket.id} className="ledger-row">
+            <a key={ticket.id} href={listHref("/tickets/" + ticket.id, query, status, page)} className="ledger-row">
               <strong>{ticket.subject}</strong>
               <span className="muted">
                 {categories[ticket.category] || ticket.category}
@@ -128,8 +117,8 @@ export default async function TicketsPage({
         label={t.storefront.ticketPagination}
         labels={t.storefront}
         page={page}
-        previousHref={page > 1 ? ticketsHref(query, status, page - 1) : undefined}
-        nextHref={result.length > PAGE_SIZE ? ticketsHref(query, status, page + 1) : undefined}
+        previousHref={page > 1 ? listHref("/tickets", query, status, page - 1) : undefined}
+        nextHref={result.length > PAGE_SIZE ? listHref("/tickets", query, status, page + 1) : undefined}
       />
     </AccountFrame>
   );

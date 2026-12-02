@@ -8,9 +8,10 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
 import { prisma } from "@/lib/db";
-import { parseListPage } from "@/lib/list-page";
+import { listHref, readListSearch, type ListSearchParams } from "@/lib/list-page";
 import { formatRmb } from "@/lib/money";
 import { expireDueOrders } from "@/lib/order-expiry";
+import { orderFilters, orderFilterStatuses } from "@/lib/order-filters";
 import { formatDay, renewalDate } from "@/lib/renewal";
 import { pageMeta } from "@/lib/seo";
 import { getSession } from "@/lib/session";
@@ -24,41 +25,33 @@ export async function generateMetadata(): Promise<Metadata> {
   return pageMeta({ title: t.seo.ordersTitle, description: t.seo.ordersDescription, path: "/orders", index: false });
 }
 
-function ordersHref(query: string, group: string, page = 1) {
-  const params = new URLSearchParams();
-  if (query) params.set("q", query);
-  if (group !== "all") params.set("status", group);
-  if (page !== 1) params.set("page", String(page));
-  const search = params.toString();
-  return search ? "/orders?" + search : "/orders";
-}
-
 export default async function OrdersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string | string[]; status?: string | string[]; page?: string | string[] }>;
+  searchParams: Promise<ListSearchParams>;
 }) {
   const [t, session, params] = await Promise.all([getLocale().then(getDict), getSession(), searchParams]);
-  const query = typeof params.q === "string" ? params.q.trim().slice(0, 80) : "";
+  const { query, status, page } = readListSearch(params, orderFilters);
+  const labels: Record<(typeof orderFilters)[number], string> = {
+    unpaid: t.storefront.orderUnpaid,
+    paid: t.storefront.orderPaid,
+    refund: t.storefront.orderRefund,
+    closed: t.storefront.orderClosed,
+  };
   const groups = [
-    { id: "all", label: t.storefront.orderAll },
-    { id: "unpaid", label: t.storefront.orderUnpaid, statuses: ["PENDING", "PAYING", "FAILED"] },
-    { id: "paid", label: t.storefront.orderPaid, statuses: ["PAID", "COMPLETED"] },
-    { id: "refund", label: t.storefront.orderRefund, statuses: ["REFUNDING", "REFUNDED"] },
-    { id: "closed", label: t.storefront.orderClosed, statuses: ["EXPIRED", "CANCELLED"] },
+    { id: "", label: t.storefront.orderAll },
+    ...orderFilters.map((id) => ({ id, label: labels[id] })),
   ];
-  const group = groups.find((item) => item.id === params.status) ?? groups[0];
-  const page = parseListPage(params.page);
-  const filtered = Boolean(query) || group.id !== "all";
+  const filtered = Boolean(query || status);
   if (!session.isLoggedIn || !session.userId) {
-    redirect("/login?next=" + encodeURIComponent(ordersHref(query, group.id, page)));
+    redirect("/login?next=" + encodeURIComponent(listHref("/orders", query, status, page)));
   }
   await expireDueOrders();
 
   const results = await prisma.order.findMany({
     where: {
       userId: session.userId,
-      ...(group.statuses && { status: { in: group.statuses } }),
+      ...(status && { status: { in: orderFilterStatuses[status] } }),
       ...(query && {
         OR: [
           { orderNo: { contains: query } },
@@ -83,7 +76,7 @@ export default async function OrdersPage({
       <div className="card catalog-tools order-tools">
         <nav className="catalog-types" aria-label={t.storefront.orderFilter}>
           {groups.map((item) => (
-            <a key={item.id} href={ordersHref(query, item.id)} aria-current={item.id === group.id ? "page" : undefined}>
+            <a key={item.id} href={listHref("/orders", query, item.id)} aria-current={item.id === status ? "page" : undefined}>
               {item.label}
             </a>
           ))}
@@ -94,13 +87,13 @@ export default async function OrdersPage({
           placeholder={t.storefront.orderSearchPlaceholder}
           submitLabel={t.storefront.searchAction}
           query={query}
-          filters={group.id === "all" ? undefined : { status: group.id }}
+          filters={status ? { status } : undefined}
         />
       </div>
       {!orders.length && (
         <EmptyState
           title={filtered || page > 1 ? t.storefront.noMatchingOrders : t.shop.noOrders}
-          href={page > 1 ? ordersHref(query, group.id) : filtered ? "/orders" : "/products"}
+          href={page > 1 ? listHref("/orders", query, status) : filtered ? "/orders" : "/products"}
           action={page > 1 ? t.storefront.firstPage : filtered ? t.storefront.clearFilters : t.storefront.browse}
         />
       )}
@@ -109,7 +102,7 @@ export default async function OrdersPage({
           {orders.map((order) => {
             const renews = renewalDate(order);
             return (
-              <a key={order.id} href={"/orders/" + order.id} className="ledger-row">
+              <a key={order.id} href={listHref("/orders/" + order.id, query, status, page)} className="ledger-row">
                 <span className="order-identity">
                   <strong>{order.orderNo}</strong>
                   <time className="muted" dateTime={order.createdAt.toISOString()}>{formatDay(order.createdAt)}</time>
@@ -131,8 +124,8 @@ export default async function OrdersPage({
         label={t.storefront.orderPagination}
         labels={t.storefront}
         page={page}
-        previousHref={page > 1 ? ordersHref(query, group.id, page - 1) : undefined}
-        nextHref={hasNext ? ordersHref(query, group.id, page + 1) : undefined}
+        previousHref={page > 1 ? listHref("/orders", query, status, page - 1) : undefined}
+        nextHref={hasNext ? listHref("/orders", query, status, page + 1) : undefined}
       />
     </AccountFrame>
   );
