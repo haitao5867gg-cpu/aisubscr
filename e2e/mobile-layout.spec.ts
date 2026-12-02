@@ -69,7 +69,7 @@ test("phone-width storefront and account pages stay within the viewport", async 
 test("compact checkout and support work from a 320px touch screen", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/products");
-  await page.getByRole("link", { name: /查看详情 · / }).first().tap();
+  await page.getByRole("link", { name: "查看详情 · 示例商品 A", exact: true }).tap();
   const purchase = page.locator(".purchase-panel");
   const description = page.locator(".store-detail .detail-main");
   await expect(purchase).toBeVisible();
