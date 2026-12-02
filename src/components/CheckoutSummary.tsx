@@ -5,9 +5,11 @@ import Link from "next/link";
 import { useDict } from "@/components/LocaleProvider";
 import { formatRmb } from "@/lib/money";
 import { CheckoutButton } from "./CheckoutButton";
+import { useClientReady } from "./useClientReady";
 
 export function CheckoutSummary({ subtotalCents, loggedIn }: { subtotalCents: number; loggedIn: boolean }) {
   const t = useDict();
+  const ready = useClientReady();
   const [code, setCode] = useState("");
   const [applied, setApplied] = useState("");
   const [discountCents, setDiscountCents] = useState(0);
@@ -56,12 +58,20 @@ export function CheckoutSummary({ subtotalCents, loggedIn }: { subtotalCents: nu
         <label className="label" htmlFor="coupon-code">
           {t.coupon.label}
         </label>
-        <div className="coupon-row">
+        <form
+          className="coupon-row"
+          method="post"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (ready && !busy) void apply();
+          }}
+        >
           <input
             id="coupon-code"
             className="input"
             value={code}
             autoComplete="off"
+            enterKeyHint="done"
             placeholder={t.coupon.placeholder}
             onChange={(event) => {
               setCode(event.target.value);
@@ -71,10 +81,10 @@ export function CheckoutSummary({ subtotalCents, loggedIn }: { subtotalCents: nu
               }
             }}
           />
-          <button type="button" className="btn btn-secondary" disabled={busy} onClick={apply}>
+          <button type="submit" className="btn btn-secondary" disabled={!ready || busy}>
             {busy ? t.common.loading : t.coupon.apply}
           </button>
-        </div>
+        </form>
       </div>
       {applied && discountCents > 0 && (
         <div className="money-row">

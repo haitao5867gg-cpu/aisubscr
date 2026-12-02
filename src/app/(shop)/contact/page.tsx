@@ -6,6 +6,7 @@ import { getLocale } from "@/i18n/server";
 import { prisma } from "@/lib/db";
 import { getPublicSettings } from "@/lib/public-content";
 import { contactEmailOf } from "@/lib/site-settings";
+import { telegramSupportUrl } from "@/lib/site";
 import { pageMeta } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
@@ -46,9 +47,13 @@ export default async function ContactPage() {
             <Link href="/tickets" className="btn btn-secondary">{t.storefront.supportAction}</Link>
           </div>
         </section>
-        {(rows.length > 0 || qrImage) && (
-          <section className="card support-card">
-            <h2>{t.contact.title}</h2>
+        <section className="card support-card">
+          <h2>{t.contact.title}</h2>
+          <a className="btn btn-secondary" href={telegramSupportUrl} target="_blank" rel="noopener noreferrer">
+            <ShopIcon name="chat" />
+            {t.storefront.telegramSupport}
+          </a>
+          {rows.length > 0 && (
             <dl className="support-channels">
               {rows.map((row) => (
                 <div key={row.label}>
@@ -57,12 +62,12 @@ export default async function ContactPage() {
                 </div>
               ))}
             </dl>
-            {qrImage && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={qrImage} alt={t.contact.qr} width={180} height={180} className="support-qr" />
-            )}
-          </section>
-        )}
+          )}
+          {qrImage && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={qrImage} alt={t.contact.qr} width={180} height={180} className="support-qr" />
+          )}
+        </section>
       </div>
     </div>
   );

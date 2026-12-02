@@ -9,7 +9,7 @@ import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
 import { getActiveProducts, getPublicSettings } from "@/lib/public-content";
 import { organizationJsonLd, pageMeta } from "@/lib/seo";
-import { siteUrl } from "@/lib/site";
+import { siteUrl, telegramSupportUrl } from "@/lib/site";
 import heroArtwork from "../../../public/brand/subscription-workspace.webp";
 
 export const dynamic = "force-dynamic";
@@ -53,7 +53,7 @@ export default async function HomePage() {
           </div>
           <a
             className="store-hero-support text-link"
-            href="https://t.me/+i1L8T93oLU44NWU1"
+            href={telegramSupportUrl}
             target="_blank"
             rel="noopener noreferrer"
           >

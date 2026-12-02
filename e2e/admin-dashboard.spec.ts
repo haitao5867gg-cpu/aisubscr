@@ -96,4 +96,11 @@ test("dashboard shows paid revenue, the funnel, and a low-stock product", async 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("heading", { name: "低库存", exact: true })).toBeVisible();
   await expect(low.getByRole("link", { name: "示例商品 A" })).toBeVisible();
+
+  // Restore the demo product's unlimited stock for the checkout tests.
+  await page.goto("/admin/products");
+  if (!(await stock.isVisible())) await row.locator("summary").click();
+  await stock.fill("");
+  await row.getByRole("button", { name: "保存" }).click();
+  await expect(row.locator("summary")).not.toContainText("低库存");
 });

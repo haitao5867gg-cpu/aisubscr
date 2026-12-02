@@ -36,9 +36,13 @@ export function PurchasePanel({
         <div className="muted" style={{ fontSize: "0.85rem" }}>
           {zh.product.price}
         </div>
-        <div className="plan-price">{formatRmb(total)}</div>
-        <div className="muted" style={{ fontSize: "0.85rem" }}>
-          {formatRmb(priceCents)} {isSubscription ? zh.shop.perMonth : ""}
+        <div className="row purchase-price">
+          <div className="plan-price" aria-live="polite">{formatRmb(total)}</div>
+          {(isSubscription || qty > 1) && (
+            <span className="muted" style={{ fontSize: "0.85rem" }}>
+              {formatRmb(priceCents)} {isSubscription ? zh.shop.perMonth : `× ${qty}`}
+            </span>
+          )}
         </div>
       </div>
 
@@ -73,9 +77,11 @@ export function PurchasePanel({
                 </button>
               ))}
             </div>
-            <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
-              {isSubscription ? zh.shop.periodHint : zh.shop.qtyHint}
-            </p>
+            {isSubscription && (
+              <p className="muted" style={{ margin: 0, fontSize: "0.85rem" }}>
+                {zh.shop.periodHint}
+              </p>
+            )}
           </div>
           <AddToCartButton productId={productId} quantity={qty} label={zh.shop.addCheckout} />
         </>

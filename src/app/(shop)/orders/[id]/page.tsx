@@ -83,6 +83,7 @@ export default async function OrderDetailPage({
           items={order.items}
         />
         <div className="detail-main stack">
+          {(order.status === "PENDING" || order.status === "PAYING") && <PayPanel orderId={order.id} />}
           <OrderTimeline status={order.status} />
           <div className="card" style={{ padding: "1.1rem" }}>
             <div className="muted" style={{ fontSize: "0.9rem", marginBottom: "0.4rem" }}>
@@ -92,7 +93,6 @@ export default async function OrderDetailPage({
               {shareUrl}
             </Link>
           </div>
-          {(order.status === "PENDING" || order.status === "PAYING") && <PayPanel orderId={order.id} />}
           {canRenew && <div className="row"><RenewButton orderId={order.id} /></div>}
           {["PAID", "COMPLETED", "REFUNDED"].includes(order.status) && (
             <>
