@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useRef, useState, useTransition, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { CheckoutLine } from "@/lib/checkout";
 
@@ -9,7 +9,7 @@ const CartActionsContext = createContext<{
   replaceLines: (lines: CheckoutLine[]) => void;
   reload: () => Promise<void>;
   busy: boolean;
-  run: (action: () => Promise<void>) => void;
+  run: (action: () => Promise<void>) => Promise<void>;
 } | null>(null);
 
 export function CartActions({ initialLines, children }: { initialLines: CheckoutLine[]; children: ReactNode }) {
@@ -17,7 +17,7 @@ export function CartActions({ initialLines, children }: { initialLines: Checkout
   const [lines, setLines] = useState(initialLines);
   const revision = useRef(0);
   const running = useRef(false);
-  const [busy, startTransition] = useTransition();
+  const [busy, setBusy] = useState(false);
 
   const replaceLines = useCallback((next: CheckoutLine[]) => {
     revision.current += 1;
@@ -34,16 +34,16 @@ export function CartActions({ initialLines, children }: { initialLines: Checkout
     router.refresh();
   }, [replaceLines, router]);
 
-  function run(action: () => Promise<void>) {
-    if (running.current || busy) return;
+  async function run(action: () => Promise<void>) {
+    if (running.current) return;
     running.current = true;
-    startTransition(async () => {
-      try {
-        await action();
-      } finally {
-        running.current = false;
-      }
-    });
+    setBusy(true);
+    try {
+      await action();
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
   }
 
   return <CartActionsContext.Provider value={{ lines, replaceLines, reload, busy, run }}>{children}</CartActionsContext.Provider>;

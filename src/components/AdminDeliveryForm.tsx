@@ -1,7 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useDict } from "@/components/LocaleProvider";
 import { useClientReady } from "./useClientReady";
 
@@ -24,20 +23,17 @@ export function AdminDeliveryForm({ orderId, version, published, requiresExpiry,
   instructions: string;
 }) {
   const t = useDict();
-  const router = useRouter();
   const ready = useClientReady();
   const [estimate, setEstimate] = useState(toShanghaiInput(estimatedAt));
   const [expiry, setExpiry] = useState(toShanghaiInput(subscriptionEndsAt));
   const [plan, setPlan] = useState(planName);
   const [note, setNote] = useState(instructions);
-  const [working, setWorking] = useState(false);
-  const [refreshing, refresh] = useTransition();
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const busy = working || refreshing;
 
   async function save(action: "estimate" | "publish") {
     if (!ready || busy) return;
-    setWorking(true);
+    setBusy(true);
     setError("");
     try {
       const input = action === "estimate"
@@ -50,16 +46,15 @@ export function AdminDeliveryForm({ orderId, version, published, requiresExpiry,
         signal: AbortSignal.timeout(12_000),
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        setError(data.error || t.common.requestFailed);
+      if (response.ok) {
+        window.location.reload();
         return;
       }
-      refresh(() => router.refresh());
+      setError(data.error || t.common.requestFailed);
     } catch {
       setError(t.common.requestFailed);
-    } finally {
-      setWorking(false);
     }
+    setBusy(false);
   }
 
   return (
