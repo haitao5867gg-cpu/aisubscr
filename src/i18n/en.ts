@@ -354,7 +354,6 @@ export const en: Dict = {
     qtyCount: "{n} pcs",
     period: "Period",
     periodHint: "Monthly plans can be 1, 3, or 6 months. The total is the monthly price times that count. Nothing renews automatically.",
-    qtyHint: "One-time goods are priced per item.",
     renewOption: "How to buy",
     buyNew: "New purchase",
     renewExisting: "I already have an order",

@@ -352,7 +352,6 @@ export const zh = {
     qtyCount: "{n} 件",
     period: "周期",
     periodHint: "按月方案可选 1 / 3 / 6 个月，金额按月价相加，不会自动续扣。",
-    qtyHint: "一次性商品按件数计价。",
     renewOption: "购买方式",
     buyNew: "新购买",
     renewExisting: "已有订单，去续费",

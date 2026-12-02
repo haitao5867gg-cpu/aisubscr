@@ -32,12 +32,17 @@ export function ShopHeader({
     { href: "/", label: t.nav.home, active: path === "/" },
     { href: "/products", label: t.nav.products, active: path.startsWith("/products") },
     { href: "/orders", label: t.nav.orders, active: path.startsWith("/orders") },
-    { href: "/help", label: t.help.title, active: path === "/help" || path.startsWith("/help/") || path === "/contact" || path.startsWith("/blog") },
+    { href: "/help", label: t.help.title, active: path === "/help" || path.startsWith("/help/") || path.startsWith("/blog") },
   ];
 
   return (
     <header
       className="site-header store-header"
+      onBlur={(event) => {
+        if (open && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+          setOpen(false);
+        }
+      }}
       onKeyDown={(event) => {
         if (open && event.key === "Escape") {
           setOpen(false);
@@ -63,7 +68,7 @@ export function ShopHeader({
             <LanguageSwitch />
             <ThemeToggle />
           </div>
-          <Link href="/cart" className="header-icon-link" aria-label={t.nav.cart} title={t.nav.cart} aria-current={path === "/cart" ? "page" : undefined}>
+          <Link href="/cart" className="header-icon-link" aria-label={t.nav.cart} title={t.nav.cart} aria-current={path === "/cart" ? "page" : undefined} onClick={() => setOpen(false)}>
             <ShopIcon name="bag" />
             {cartCount > 0 && <span className="count-pill" aria-hidden="true">{cartCount}</span>}
           </Link>
@@ -72,6 +77,7 @@ export function ShopHeader({
             className="header-icon-link mobile-account-link"
             aria-label={loggedIn ? t.nav.account : t.nav.login}
             title={loggedIn ? t.nav.account : t.nav.login}
+            aria-current={loggedIn && path.startsWith("/account") ? "page" : undefined}
             onClick={() => setOpen(false)}
           >
             <ShopIcon name="account" />
@@ -97,34 +103,48 @@ export function ShopHeader({
             aria-expanded={open}
             aria-controls={open ? "store-navigation" : undefined}
             aria-label={open ? t.common.close : t.common.menu}
-            onClick={() => setOpen((value) => !value)}
+            onClick={(event) => {
+              event.currentTarget.focus({ preventScroll: true });
+              setOpen((value) => !value);
+            }}
           >
             <ShopIcon name={open ? "close" : "menu"} />
           </button>
         </div>
       </div>
       {open && (
-        <nav id="store-navigation" className="mobile-drawer" aria-label={t.common.primaryNav}>
-          {links.map((link) => (
-            <Link key={link.href} href={link.href} aria-current={link.active ? "page" : undefined} onClick={() => setOpen(false)}>{link.label}</Link>
-          ))}
-          {loggedIn ? (
-            <>
-              <Link href="/account" onClick={() => setOpen(false)}>{t.nav.account}</Link>
-              {isAdmin && <Link href="/admin" onClick={() => setOpen(false)}>{t.nav.admin}</Link>}
-              <LogoutButton />
-            </>
-          ) : (
-            <>
-              <Link href="/login" onClick={() => setOpen(false)}>{t.nav.login}</Link>
-              <Link href="/register" className="btn btn-primary" onClick={() => setOpen(false)}>{t.nav.register}</Link>
-            </>
-          )}
-          <div className="drawer-preferences">
-            <LanguageSwitch />
-            <ThemeToggle />
-          </div>
-        </nav>
+        <>
+          <div
+            className="mobile-drawer-backdrop"
+            aria-hidden="true"
+            onClick={() => {
+              setOpen(false);
+              menuButton.current?.focus();
+            }}
+          />
+          <nav id="store-navigation" className="mobile-drawer" aria-label={t.common.primaryNav}>
+            {links.map((link) => (
+              <Link key={link.href} href={link.href} aria-current={link.active ? "page" : undefined} onClick={() => setOpen(false)}>{link.label}</Link>
+            ))}
+            <Link href="/contact" aria-current={path === "/contact" ? "page" : undefined} onClick={() => setOpen(false)}>{t.ticket.fab}</Link>
+            {loggedIn ? (
+              <>
+                <Link href="/account" onClick={() => setOpen(false)}>{t.nav.account}</Link>
+                {isAdmin && <Link href="/admin" onClick={() => setOpen(false)}>{t.nav.admin}</Link>}
+                <LogoutButton />
+              </>
+            ) : (
+              <>
+                <Link href="/login" onClick={() => setOpen(false)}>{t.nav.login}</Link>
+                <Link href="/register" className="btn btn-primary" onClick={() => setOpen(false)}>{t.nav.register}</Link>
+              </>
+            )}
+            <div className="drawer-preferences">
+              <LanguageSwitch />
+              <ThemeToggle />
+            </div>
+          </nav>
+        </>
       )}
     </header>
   );

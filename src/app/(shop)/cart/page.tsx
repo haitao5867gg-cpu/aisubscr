@@ -48,7 +48,7 @@ export default async function CartPage() {
       <h1 className="page-title">{zh.shop.checkoutTitle}</h1>
       <ol className="checkout-steps">
         {steps.map((step, index) => (
-          <li key={step.label} className={step.state}>
+          <li key={step.label} className={step.state} aria-current={step.state === "current" ? "step" : undefined}>
             {index + 1}. {step.label}
           </li>
         ))}
@@ -70,17 +70,17 @@ export default async function CartPage() {
                   <strong>{item.product.name}</strong>
                   <div className="muted" style={{ fontSize: "0.9rem" }}>
                     {formatRmb(item.product.priceCents)}
-                    {item.product.isSubscription ? ` ${zh.shop.perMonth}` : ""} · {formatRmb(item.line)}
+                    {item.product.isSubscription ? ` ${zh.shop.perMonth}` : ""}
                   </div>
-                  <CartLineControls productId={item.product.id} quantity={item.quantity} />
                 </div>
-                <strong>{formatRmb(item.line)}</strong>
+                <strong className="cart-line-total">{formatRmb(item.line)}</strong>
+                <CartLineControls productId={item.product.id} quantity={item.quantity} />
               </div>
             ))}
             <div className="card" style={{ padding: "1rem 1.1rem" }}>
               <strong>{zh.shop.stepAccount}</strong>
               {loggedIn ? (
-                <p className="muted" style={{ marginBottom: 0 }}>
+                <p className="muted cart-account-email">
                   {zh.shop.accountReady}{zh.common.colon}{session.email}
                 </p>
               ) : (

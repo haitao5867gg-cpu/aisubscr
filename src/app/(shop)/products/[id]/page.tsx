@@ -53,28 +53,16 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
         <span>{t.product.detail}</span>
       </p>
       <div className="detail-grid store-detail">
-        <div className="detail-main stack">
-          <article className="card detail-product">
-            <ProductArtwork imageUrl={product.imageUrl} isSubscription={product.isSubscription} />
-            <div className="detail-product-copy">
-              <div className="plan-meta">
-                <span>{product.isSubscription ? t.storefront.subscription : t.storefront.oneTime}</span>
-                <span className={available ? "plan-stock" : "plan-stock unavailable"}>
-                  {available ? t.storefront.available : t.storefront.soldOut}
-                </span>
-              </div>
-              <h1 className="page-title">{product.name}</h1>
-              <h2>{t.storefront.productInfo}</h2>
-              <p>{product.description}</p>
+        <div className="card detail-product">
+          <ProductArtwork imageUrl={product.imageUrl} isSubscription={product.isSubscription} />
+          <div className="detail-product-copy">
+            <div className="plan-meta">
+              <span>{product.isSubscription ? t.storefront.subscription : t.storefront.oneTime}</span>
+              <span className={available ? "plan-stock" : "plan-stock unavailable"}>
+                {available ? t.storefront.available : t.storefront.soldOut}
+              </span>
             </div>
-          </article>
-          <div className="card detail-service">
-            <span className="service-icon"><ShopIcon name="help" /></span>
-            <div>
-              <h2>{t.help.title}</h2>
-              <p>{t.storefront.helpLead}</p>
-            </div>
-            <Link href="/help" className="btn btn-secondary">{t.help.title}</Link>
+            <h1 className="page-title">{product.name}</h1>
           </div>
         </div>
         <PurchasePanel
@@ -84,6 +72,20 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
           loggedIn={Boolean(session.isLoggedIn)}
           inStock={available}
         />
+        <div className="detail-main stack">
+          <section className="card detail-product-copy">
+            <h2>{t.storefront.productInfo}</h2>
+            <p>{product.description}</p>
+          </section>
+          <div className="card detail-service">
+            <span className="service-icon"><ShopIcon name="help" /></span>
+            <div>
+              <h2>{t.help.title}</h2>
+              <p>{t.storefront.helpLead}</p>
+            </div>
+            <Link href="/help" className="btn btn-secondary">{t.help.title}</Link>
+          </div>
+        </div>
       </div>
     </div>
   );
