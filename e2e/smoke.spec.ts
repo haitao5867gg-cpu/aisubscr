@@ -10,6 +10,9 @@ test.beforeEach(async ({ page }, info) => {
 test("home, health, plans redirect, structured data, and unknown paths", async ({ page, request }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  const telegram = page.getByRole("link", { name: "Telegram 客服群", exact: true });
+  await expect(telegram).toBeVisible();
+  await expect(telegram).toHaveAttribute("href", "https://t.me/+i1L8T93oLU44NWU1");
   const organization = await page.locator('script[type="application/ld+json"]').textContent();
   expect(organization).toContain("Organization");
   expect(organization).toContain("aisubscr");

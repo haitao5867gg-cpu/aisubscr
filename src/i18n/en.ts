@@ -285,6 +285,7 @@ export const en: Dict = {
     guideSupportTitle: "Get support",
     guideSupport: "Search the help center for answers. For additional help, open a ticket and track replies in the same thread.",
     guideLead: "Learn how to browse and use the store.",
+    telegramSupport: "Telegram support group",
     supportLead: "Contact the store through a ticket and track replies in one place.",
     supportAction: "View support tickets",
     faqTitle: "Frequently asked questions",

@@ -51,6 +51,15 @@ export default async function HomePage() {
             <Link href="/products" className="btn btn-primary">{t.storefront.browse}</Link>
             <Link href="/help" className="btn btn-secondary">{t.help.title}</Link>
           </div>
+          <a
+            className="store-hero-support text-link"
+            href="https://t.me/+i1L8T93oLU44NWU1"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <ShopIcon name="chat" />
+            {t.storefront.telegramSupport}
+          </a>
         </div>
         <div className="store-hero-art" aria-hidden="true">
           <Image
