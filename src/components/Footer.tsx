@@ -23,7 +23,7 @@ export async function Footer() {
             <strong>{t.footer.products}</strong>
             <Link href="/products">{t.storefront.catalogTitle}</Link>
             <Link href="/cart">{t.nav.cart}</Link>
-            <Link href="/blog">{t.home.ctaBlog}</Link>
+            <Link href="/blog">{t.nav.blog}</Link>
           </div>
           <div className="footer-group">
             <strong>{t.footer.account}</strong>
@@ -34,6 +34,7 @@ export async function Footer() {
           <div className="footer-group">
             <strong>{t.footer.support}</strong>
             <Link href="/help">{t.footer.help}</Link>
+            <Link href="/help/getting-started">{t.storefront.guideTitle}</Link>
             <Link href="/contact">{t.footer.contact}</Link>
             <Link href="/tickets">{t.nav.tickets}</Link>
           </div>

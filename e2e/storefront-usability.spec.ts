@@ -134,6 +134,7 @@ test("email changes keep each verification code bound to the chosen address", as
 
 test("the storefront guide links to the customer journey", async ({ page }) => {
   await page.goto("/");
+  await expect(page.locator("footer").getByRole("link", { name: "商城使用指南", exact: true })).toHaveAttribute("href", "/help/getting-started");
   await page.locator("main").getByRole("link", { name: /^商城使用指南/ }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/help/getting-started");
   const steps = page.getByRole("list", { name: "商城使用指南", exact: true });

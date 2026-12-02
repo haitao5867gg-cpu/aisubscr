@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/db";
+import { listHref, readListSearch, type ListSearchParams } from "@/lib/list-page";
+import { orderFilters } from "@/lib/order-filters";
 import { formatDay, renewalDate } from "@/lib/renewal";
 import { StatusBadge } from "@/components/StatusBadge";
 import { PayPanel } from "@/components/PayPanel";
@@ -29,13 +31,16 @@ export default async function OrderDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ paid?: string }>;
+  searchParams: Promise<ListSearchParams & { paid?: string }>;
 }) {
   const zh = getDict(await getLocale());
   const { id } = await params;
   const sp = await searchParams;
+  const { query, status, page } = readListSearch(sp, orderFilters);
+  const orderPath = listHref("/orders/" + encodeURIComponent(id), query, status, page);
+  const returnPath = listHref("/orders", query, status, page);
   const session = await getSession();
-  if (!session.isLoggedIn || !session.userId) redirect(`/login?next=${encodeURIComponent(`/orders/${id}`)}`);
+  if (!session.isLoggedIn || !session.userId) redirect("/login?next=" + encodeURIComponent(orderPath));
   await expireDueOrders();
   const order = await prisma.order.findFirst({
     where: { id, userId: session.userId },
@@ -48,6 +53,7 @@ export default async function OrderDetailPage({
 
   return (
     <div className="stack">
+      <p className="store-breadcrumb"><a href={returnPath}>{zh.storefront.backToOrders}</a></p>
       <div className="row" style={{ justifyContent: "space-between" }}>
         <div>
           <p className="eyebrow">{zh.order.title}</p>
@@ -87,12 +93,7 @@ export default async function OrderDetailPage({
             </Link>
           </div>
           {(order.status === "PENDING" || order.status === "PAYING") && <PayPanel orderId={order.id} />}
-          <div className="row">
-            {canRenew && <RenewButton orderId={order.id} />}
-            <Link href="/orders" className="btn btn-secondary">
-              {zh.common.back}
-            </Link>
-          </div>
+          {canRenew && <div className="row"><RenewButton orderId={order.id} /></div>}
           {["PAID", "COMPLETED", "REFUNDED"].includes(order.status) && (
             <>
               <TicketForm orderId={order.id} />

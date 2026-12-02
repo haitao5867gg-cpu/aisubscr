@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
 import { prisma } from "@/lib/db";
+import { listHref, readListSearch, type ListSearchParams } from "@/lib/list-page";
 import { StatusBadge } from "@/components/StatusBadge";
 import { TicketImages } from "@/components/TicketImages";
 import { TicketReplyForm } from "@/components/TicketReplyForm";
@@ -10,7 +11,7 @@ import { AccountFrame } from "@/components/AccountFrame";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
 import { pageMeta } from "@/lib/seo";
-import { customerReplies, presentAttachment } from "@/lib/tickets";
+import { customerReplies, presentAttachment, TICKET_STATUSES } from "@/lib/tickets";
 
 export const dynamic = "force-dynamic";
 
@@ -19,11 +20,20 @@ export async function generateMetadata(): Promise<Metadata> {
   return pageMeta({ title: t.seo.ticketsTitle, description: t.seo.ticketsDescription, path: "/tickets", index: false });
 }
 
-export default async function TicketDetailPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function TicketDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<ListSearchParams>;
+}) {
   const zh = getDict(await getLocale());
   const { id } = await params;
+  const { query, status, page } = readListSearch(await searchParams, TICKET_STATUSES);
+  const ticketPath = listHref("/tickets/" + encodeURIComponent(id), query, status, page);
+  const returnPath = listHref("/tickets", query, status, page);
   const session = await getSession();
-  if (!session.isLoggedIn || !session.userId) redirect(`/login?next=/tickets/${id}`);
+  if (!session.isLoggedIn || !session.userId) redirect("/login?next=" + encodeURIComponent(ticketPath));
   const ticket = await prisma.ticket.findFirst({
     where: { id, userId: session.userId },
     include: {
@@ -37,6 +47,7 @@ export default async function TicketDetailPage({ params }: { params: Promise<{ i
 
   return (
     <AccountFrame current="tickets">
+      <p className="store-breadcrumb"><a href={returnPath}>{zh.storefront.backToTickets}</a></p>
       <div className="row" style={{ justifyContent: "space-between" }}>
         <div>
           <p className="eyebrow">{zh.ticket.title}</p>
