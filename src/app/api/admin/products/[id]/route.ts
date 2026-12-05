@@ -4,7 +4,7 @@ import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
 import { actorFrom, writeAudit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
-import { imageFieldRejected, productPatchData, productPatchSchema, productSnapshot } from "@/lib/product-input";
+import { productPatchData, productPatchSchema, productSnapshot, productValidationError } from "@/lib/product-input";
 import { refreshPublic } from "@/lib/public-content";
 import { adminAuthResponse, requireAdmin } from "@/lib/session";
 
@@ -21,10 +21,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const { id } = await params;
   const parsed = productPatchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json(
-      { error: imageFieldRejected(parsed.error) ? t.admin.imageInvalid : t.admin.invalidProduct },
-      { status: 400 },
-    );
+    return NextResponse.json(productValidationError(parsed.error, t), { status: 400 });
   }
   const input = parsed.data;
   const actor = actorFrom(session);
