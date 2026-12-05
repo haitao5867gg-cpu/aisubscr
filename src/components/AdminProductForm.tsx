@@ -10,6 +10,10 @@ type ProductSeed = {
   name: string;
   description: string;
   priceCents: number;
+  usesAccountStock: boolean;
+  accessDays: number | null;
+  deliveryMinutes: number | null;
+  supportTerms: string | null;
   isSubscription: boolean;
   active: boolean;
   imageUrl: string | null;
@@ -25,10 +29,16 @@ export function AdminProductForm({ product }: { product?: ProductSeed }) {
   const [name, setName] = useState(product?.name ?? "");
   const [description, setDescription] = useState(product?.description ?? "");
   const [priceYuan, setPriceYuan] = useState(product ? (product.priceCents / 100).toFixed(2) : "9.90");
-  const [stock, setStock] = useState(product?.stock === null || product?.stock === undefined ? "" : String(product.stock));
+  const [stockEdit, setStockEdit] = useState<{ value: string; expected: number | null } | null>(null);
+  const savedStock = product?.stock ?? null;
+  const stock = stockEdit?.value ?? (savedStock === null ? "" : String(savedStock));
   const [lowStockThreshold, setLowStockThreshold] = useState(String(product?.lowStockThreshold ?? 5));
   const [sortOrder, setSortOrder] = useState(String(product?.sortOrder ?? 0));
   const [imageUrl, setImageUrl] = useState(product?.imageUrl ?? "");
+  const [usesAccountStock, setUsesAccountStock] = useState(product?.usesAccountStock ?? false);
+  const [accessDays, setAccessDays] = useState(product?.accessDays?.toString() ?? "");
+  const [deliveryMinutes, setDeliveryMinutes] = useState(product?.deliveryMinutes?.toString() ?? "");
+  const [supportTerms, setSupportTerms] = useState(product?.supportTerms ?? "");
   const [isSubscription, setIsSubscription] = useState(product?.isSubscription ?? false);
   const [active, setActive] = useState(product?.active ?? true);
   const [error, setError] = useState("");
@@ -97,9 +107,19 @@ export function AdminProductForm({ product }: { product?: ProductSeed }) {
             description: description.trim(),
             priceCents: Math.round(price * 100),
             isSubscription,
+            usesAccountStock,
+            accessDays: accessDays.trim() ? Number(accessDays) : null,
+            deliveryMinutes: deliveryMinutes.trim() ? Number(deliveryMinutes) : null,
+            supportTerms: supportTerms.trim() || null,
             active,
             imageUrl: image,
-            stock: stockValue,
+            ...(usesAccountStock
+              ? {}
+              : !product
+                ? { stock: stockValue }
+              : stockEdit && stockValue !== stockEdit.expected
+                ? { stock: stockValue, expectedStock: stockEdit.expected }
+                : {}),
             lowStockThreshold: thresholdValue,
             sortOrder: sort,
           };
@@ -110,14 +130,22 @@ export function AdminProductForm({ product }: { product?: ProductSeed }) {
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) {
+            if (res.status === 409 && data.code === "STOCK_CHANGED") {
+              setStockEdit(null);
+              router.refresh();
+            }
             setError(typeof data.error === "string" && data.error ? data.error : zh.admin.actionFailed);
             return;
           }
+          setStockEdit(null);
           if (!product) {
             setName("");
             setDescription("");
             setImageUrl("");
-            setStock("");
+            setUsesAccountStock(false);
+            setAccessDays("");
+            setDeliveryMinutes("");
+            setSupportTerms("");
             setLowStockThreshold("5");
             setSortOrder("0");
             setIsSubscription(false);
@@ -148,7 +176,10 @@ export function AdminProductForm({ product }: { product?: ProductSeed }) {
         </div>
         <div>
           <label className="label" htmlFor={field("stock")}>{zh.admin.stock}</label>
-          <input id={field("stock")} className="input" inputMode="numeric" value={stock} placeholder={zh.admin.stockHint} onChange={(event) => setStock(event.target.value)} />
+          <input id={field("stock")} className="input" inputMode="numeric" value={stock} disabled={usesAccountStock} placeholder={zh.admin.stockHint} onChange={(event) => {
+            const value = event.target.value;
+            setStockEdit((previous) => ({ value, expected: previous ? previous.expected : savedStock }));
+          }} />
         </div>
         <div>
           <label className="label" htmlFor={field("threshold")}>{zh.admin.lowStockThreshold}</label>
@@ -193,6 +224,27 @@ export function AdminProductForm({ product }: { product?: ProductSeed }) {
           <img src={imageUrl} alt="" style={{ width: 160, maxWidth: "100%", marginTop: "0.75rem" }} />
         )}
       </div>
+      <label className="row">
+        <input type="checkbox" checked={usesAccountStock} onChange={(event) => setUsesAccountStock(event.target.checked)} />
+        {zh.admin.accountStock}
+      </label>
+      <fieldset className="card offer-editor">
+        <legend>{zh.offer.title}</legend>
+        <div className="filter-bar">
+          <label className="label">
+            {zh.admin.accessDays}
+            <input className="input" type="number" min={1} max={3660} value={accessDays} onChange={(event) => setAccessDays(event.target.value)} />
+          </label>
+          <label className="label">
+            {zh.admin.deliveryMinutes}
+            <input className="input" type="number" min={1} max={129600} value={deliveryMinutes} onChange={(event) => setDeliveryMinutes(event.target.value)} />
+          </label>
+        </div>
+        <label className="label">
+          {zh.admin.supportTerms}
+          <textarea className="textarea" value={supportTerms} maxLength={1500} onChange={(event) => setSupportTerms(event.target.value)} />
+        </label>
+      </fieldset>
       <label className="row">
         <input type="checkbox" checked={isSubscription} onChange={(event) => setIsSubscription(event.target.checked)} />
         {zh.admin.subscription}

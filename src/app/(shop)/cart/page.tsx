@@ -17,12 +17,14 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function CartPage() {
   const session = await getSession();
   const { lines } = await readCart(session.cart || []);
+  const methods = checkoutMethods();
   return (
     <CartView
       initialLines={lines}
       loggedIn={Boolean(session.isLoggedIn && session.userId)}
       email={session.email}
-      demo={checkoutMethods().includes("MOCK")}
+      demo={methods.includes("MOCK")}
+      canCheckout={methods.length > 0}
     />
   );
 }

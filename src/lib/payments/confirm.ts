@@ -71,6 +71,9 @@ export async function confirmOrderPayment(input: ConfirmPaymentInput): Promise<C
         },
       });
       if (existing) {
+        if (existing.orderNo !== input.orderNo || existing.amountCents !== input.amountCents || existing.outcome === "REJECTED") {
+          return { ok: false, reason: "STATE" };
+        }
         const order = await tx.order.findUnique({ where: { orderNo: input.orderNo } });
         if (!order) return { ok: false, reason: "NOT_FOUND" };
         return { ok: true, orderId: order.id, status: order.status, applied: false, duplicate: true };
@@ -78,6 +81,10 @@ export async function confirmOrderPayment(input: ConfirmPaymentInput): Promise<C
 
       const order = await tx.order.findUnique({ where: { orderNo: input.orderNo } });
       if (!order) return { ok: false, reason: "NOT_FOUND" };
+      if (order.salesMode === "LIVE" ? input.provider === "MOCK" || order.paymentProvider !== input.provider : input.provider !== "MOCK") {
+        return { ok: false, reason: "STATE" };
+      }
+      if (order.paymentProvider && order.paymentProvider !== input.provider) return { ok: false, reason: "STATE" };
 
       const notice = {
         provider: input.provider,
@@ -107,11 +114,12 @@ export async function confirmOrderPayment(input: ConfirmPaymentInput): Promise<C
         return { ok: false, reason: "STATE" };
       }
 
+      const paidAt = new Date();
       const updated = await tx.order.updateMany({
         where: { id: order.id, status: { in: [...PAYABLE] } },
         data: {
           status: "PAID",
-          paidAt: new Date(),
+          paidAt,
           paymentMethod: input.method,
           paymentProvider: input.provider,
         },
@@ -119,6 +127,15 @@ export async function confirmOrderPayment(input: ConfirmPaymentInput): Promise<C
       await tx.paymentNotice.create({
         data: { ...notice, outcome: updated.count === 1 ? "APPLIED" : "DUPLICATE" },
       });
+      if (updated.count === 1) {
+        const terms = await tx.orderItem.aggregate({ where: { orderId: order.id }, _max: { deliveryMinutes: true } });
+        if (terms._max.deliveryMinutes) {
+          await tx.orderDelivery.updateMany({
+            where: { orderId: order.id, estimatedAt: null },
+            data: { estimatedAt: new Date(paidAt.getTime() + terms._max.deliveryMinutes * 60_000) },
+          });
+        }
+      }
       const fresh = await tx.order.findUnique({ where: { id: order.id } });
       return {
         ok: true,
@@ -130,6 +147,13 @@ export async function confirmOrderPayment(input: ConfirmPaymentInput): Promise<C
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      const existing = await prisma.paymentNotice.findUnique({
+        where: { provider_providerEventId: { provider: input.provider, providerEventId: input.providerEventId } },
+      });
+      if (!existing) throw error;
+      if (existing.orderNo !== input.orderNo || existing.amountCents !== input.amountCents || existing.outcome === "REJECTED") {
+        return { ok: false, reason: "STATE" };
+      }
       const order = await prisma.order.findUnique({ where: { orderNo: input.orderNo } });
       if (!order) return { ok: false, reason: "NOT_FOUND" };
       return { ok: true, orderId: order.id, status: order.status, applied: false, duplicate: true };

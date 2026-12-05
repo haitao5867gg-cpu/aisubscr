@@ -6,9 +6,10 @@ import { checkoutCartKey, type CheckoutLine } from "@/lib/checkout";
 import { formatRmb } from "@/lib/money";
 import { CartActions, useCartActions } from "./CartActions";
 import { CartLineControls } from "./CartLineControls";
+import { OfferDetails } from "./OfferDetails";
 import { CheckoutSummary } from "./CheckoutSummary";
 
-type CartProps = { loggedIn: boolean; email?: string; demo: boolean };
+type CartProps = { loggedIn: boolean; email?: string; demo: boolean; canCheckout: boolean };
 
 export function CartView({ initialLines, ...props }: CartProps & { initialLines: CheckoutLine[] }) {
   return (
@@ -18,7 +19,7 @@ export function CartView({ initialLines, ...props }: CartProps & { initialLines:
   );
 }
 
-function CartContents({ loggedIn, email, demo }: CartProps) {
+function CartContents({ loggedIn, email, demo, canCheckout }: CartProps) {
   const zh = useDict();
   const { lines } = useCartActions();
   const total = lines.reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0);
@@ -57,8 +58,9 @@ function CartContents({ loggedIn, email, demo }: CartProps) {
                   <strong>{item.productName}</strong>
                   <div className="muted" style={{ fontSize: "0.9rem" }}>
                     {formatRmb(item.unitPriceCents)}
-                    {item.isSubscription ? ` ${zh.shop.perMonth}` : ""}
+                    {item.isSubscription && !item.usesAccountStock ? ` ${zh.shop.perMonth}` : ""}
                   </div>
+                  <OfferDetails terms={item} t={zh} />
                 </div>
                 <strong className="cart-line-total">{formatRmb(item.unitPriceCents * item.quantity)}</strong>
                 <CartLineControls productId={item.productId} quantity={item.quantity} />
@@ -95,7 +97,7 @@ function CartContents({ loggedIn, email, demo }: CartProps) {
                 <span>{formatRmb(item.unitPriceCents * item.quantity)}</span>
               </div>
             ))}
-            <CheckoutSummary subtotalCents={total} cartKey={cartKey} loggedIn={loggedIn} demo={demo} />
+            <CheckoutSummary subtotalCents={total} cartKey={cartKey} loggedIn={loggedIn} demo={demo} canCheckout={canCheckout} />
           </aside>
         </div>
       )}

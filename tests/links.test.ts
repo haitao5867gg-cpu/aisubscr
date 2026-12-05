@@ -85,7 +85,8 @@ it("keeps internal links on real routes or redirects", async () => {
     for (const raw of collectTargets(readFileSync(file, "utf8"))) {
       const pathname = pathnameOf(raw);
       if (!pathname) continue;
-      const ok = matches(pathname, pagesAndApis) || matches(pathname, redirectSources);
+      const publicFile = statSync(path.join(root, "public", pathname), { throwIfNoEntry: false });
+      const ok = publicFile?.isFile() || matches(pathname, pagesAndApis) || matches(pathname, redirectSources);
       if (!ok) missing.push(`${relative} -> ${raw}`);
     }
   }

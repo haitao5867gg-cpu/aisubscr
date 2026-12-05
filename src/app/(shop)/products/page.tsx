@@ -72,54 +72,61 @@ export default async function ProductsPage({
     ...(sort !== "default" && { sort }),
   };
 
+  const search = (
+    <ShopSearchForm
+      action="/products"
+      label={t.storefront.searchLabel}
+      placeholder={t.storefront.searchPlaceholder}
+      submitLabel={t.storefront.searchAction}
+      query={query}
+      filters={searchFilters}
+    />
+  );
+  const categories = (
+    <nav className="catalog-types" aria-label={t.storefront.catalogFilter}>
+      {types.map((item) => (
+        <Link key={item.id} href={catalogHref(item.id, query, sort)} aria-current={item.id === type ? "page" : undefined}>
+          {item.label}
+        </Link>
+      ))}
+    </nav>
+  );
+  const sortLinks = visible.length > 0 && (
+    <nav className="catalog-types catalog-sorts" aria-label={t.storefront.catalogSort}>
+      {sortOptions.map((option) => (
+        <Link
+          key={option.id}
+          href={catalogHref(type, query, option.id)}
+          aria-current={option.id === sort ? "page" : undefined}
+        >
+          {option.label}
+        </Link>
+      ))}
+    </nav>
+  );
+
   return (
     <div className="store-catalog">
-      <header className="store-page-intro">
+      <header className="store-page-intro catalog-intro">
         <h1 className="page-title">{t.storefront.catalogTitle}</h1>
-        <p className="page-desc">{demo ? t.pilot.sampleLead : t.storefront.catalogLead}</p>
-        {demo && <Link className="btn btn-secondary pilot-catalog-link" href="/claude-pro">{t.pilot.name}</Link>}
+        <div className="catalog-intro-followup">
+          <p className="page-desc">{demo ? t.pilot.sampleCharge : t.storefront.catalogLead}</p>
+          {demo && <Link className="text-link" href="/claude-pro">{t.pilot.name}</Link>}
+        </div>
       </header>
-      <div className="card catalog-tools">
-        <nav className="catalog-types" aria-label={t.storefront.catalogFilter}>
-          {types.map((item) => (
-            <Link
-              key={item.id}
-              href={catalogHref(item.id, query, sort)}
-              aria-current={item.id === type ? "page" : undefined}
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-        <ShopSearchForm
-          action="/products"
-          label={t.storefront.searchLabel}
-          placeholder={t.storefront.searchPlaceholder}
-          submitLabel={t.storefront.searchAction}
-          query={query}
-          filters={searchFilters}
-        />
-      </div>
+      <div className="card catalog-tools catalog-desktop-tools">{categories}{search}</div>
+      <details className="card catalog-mobile-tools">
+        <summary>{t.storefront.compactFilters}</summary>
+        <div className="catalog-mobile-fields">{categories}{search}{sortLinks}</div>
+      </details>
       <section aria-labelledby="catalog-results">
         <div className="catalog-results">
           <h2 id="catalog-results">{t.storefront.searchCount.replace("{count}", String(visible.length))}</h2>
-          {visible.length > 0 && (
-            <nav className="catalog-types catalog-sorts" aria-label={t.storefront.catalogSort}>
-              {sortOptions.map((option) => (
-                <Link
-                  key={option.id}
-                  href={catalogHref(type, query, option.id)}
-                  aria-current={option.id === sort ? "page" : undefined}
-                >
-                  {option.label}
-                </Link>
-              ))}
-            </nav>
-          )}
+          <div className="catalog-desktop-sorts">{sortLinks}</div>
           {(filtered || sort !== "default") && <Link className="text-link" href="/products">{t.storefront.clearFilters}</Link>}
         </div>
         {visible.length ? (
-          <div className="plan-grid">{pageProducts.map((product) => <PlanCard key={product.id} product={product} t={t} />)}</div>
+          <div className="plan-grid">{pageProducts.map((product) => <PlanCard key={product.id} product={product} t={t} demo={demo} />)}</div>
         ) : (
           <EmptyState title={filtered ? t.storefront.noMatches : t.shop.noProducts} />
         )}

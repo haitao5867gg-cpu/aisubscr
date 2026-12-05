@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import { releaseCouponHold } from "./coupons";
+import { releaseAccountStock } from "./account-stock";
 
 export const UNPAID_STATUSES = ["PENDING", "PAYING"] as const;
 
@@ -30,10 +31,10 @@ export function orderExpiresAt(minutes: number, now = new Date()) {
 export async function releaseStock(tx: Prisma.TransactionClient, orderId: string) {
   const items = await tx.orderItem.findMany({
     where: { orderId },
-    select: { productId: true, quantity: true, product: { select: { stock: true } } },
+    select: { productId: true, quantity: true, stockReserved: true, product: { select: { stock: true, usesAccountStock: true } } },
   });
   for (const item of items) {
-    if (item.product.stock === null) continue;
+    if (item.stockReserved === false || item.product.stock === null || item.product.usesAccountStock) continue;
     await tx.product.update({
       where: { id: item.productId },
       data: { stock: { increment: item.quantity } },
@@ -43,6 +44,7 @@ export async function releaseStock(tx: Prisma.TransactionClient, orderId: string
 
 export async function releaseUnpaidHold(tx: Prisma.TransactionClient, orderId: string) {
   await releaseStock(tx, orderId);
+  await releaseAccountStock(tx, orderId);
   const redemption = await tx.couponRedemption.findUnique({ where: { orderId } });
   await releaseCouponHold(tx, redemption);
 }

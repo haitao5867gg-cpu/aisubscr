@@ -23,7 +23,7 @@ afterEach(() => {
   else process.env.CRON_SECRET = originalSecret;
 });
 
-async function buyerAndProduct(stock = 4) {
+async function buyerAndProduct(stock: number | null = 4) {
   const product = await prisma.product.create({
     data: { name: `库存 ${Date.now()}`, description: "测试", priceCents: 2000, active: true, stock },
   });
@@ -52,6 +52,16 @@ it("expires an unpaid order, restores stock and a promo use, and is idempotent",
   expect(await expireDueOrders()).toMatchObject({ expired: 0 });
   expect((await prisma.product.findUnique({ where: { id: product.id } }))?.stock).toBe(4);
   expect((await prisma.coupon.findUnique({ where: { id: coupon.id } }))?.usedCount).toBe(0);
+});
+
+it("does not release stock for an order placed before stock tracking was enabled", async () => {
+  const { product, user } = await buyerAndProduct(null);
+  const order = await createOrderFromItems(user.id, [{ productId: product.id, quantity: 2 }]);
+  await prisma.product.update({ where: { id: product.id }, data: { stock: 3 } });
+  await prisma.order.update({ where: { id: order.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+
+  expect(await expireDueOrders()).toMatchObject({ expired: 1 });
+  expect((await prisma.product.findUnique({ where: { id: product.id } }))?.stock).toBe(3);
 });
 
 it("does not expire a paid order and rejects payment after the window", async () => {

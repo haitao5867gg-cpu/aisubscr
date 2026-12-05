@@ -6,7 +6,7 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
 import { siteShareImage } from "@/lib/seo";
-import { siteUrl } from "@/lib/site";
+import { isStaging, siteUrl } from "@/lib/site";
 import "./globals.css";
 
 // Nonce-based CSP is minted per request. A static shell would ship scripts
@@ -43,7 +43,7 @@ export async function generateMetadata(): Promise<Metadata> {
       card: "summary_large_image",
       images: [siteShareImage.url],
     },
-    robots: { index: true, follow: true },
+    robots: { index: !isStaging(), follow: !isStaging() },
   };
 }
 
@@ -58,6 +58,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeBoot }} />
         <LocaleProvider locale={locale}>
           <ThemeProvider>
+            {isStaging() && (
+              <div className="environment-banner">
+                {locale === "en" ? "Staging · Simulated payments" : "测试环境 · 模拟支付"}
+              </div>
+            )}
             <AnalyticsBeacon />
             {children}
           </ThemeProvider>

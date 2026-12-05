@@ -250,12 +250,14 @@ export async function lowStockAfterPayment(orderId: string): Promise<LowStockLin
     where: { orderId },
     select: {
       quantity: true,
+      stockReserved: true,
       product: { select: { name: true, stock: true, lowStockThreshold: true } },
     },
   });
   const lines: LowStockLine[] = [];
   for (const item of items) {
     if (
+      item.stockReserved === false ||
       !crossedLowStock({
         stock: item.product.stock,
         quantity: item.quantity,

@@ -14,7 +14,8 @@ export const dynamic = "force-dynamic";
 export default async function ShopLayout({ children }: { children: React.ReactNode }) {
   const [settings, t] = await Promise.all([getPublicSettings(), getLocale().then(getDict)]);
   const email = settings?.supportEmail?.trim();
-  const demo = checkoutMethods().includes("MOCK");
+  const methods = checkoutMethods();
+  const demo = methods.includes("MOCK");
 
   return (
     <div className="storefront">
@@ -28,6 +29,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
           </div>
         </div>
       )}
+      {!methods.length && <div className="store-preview-note"><div className="container">{t.payment.notReady}</div></div>}
       <AnnouncementBanner />
       <main id="main" className="container main-pad store-main">{children}</main>
       <Footer />

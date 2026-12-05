@@ -1,8 +1,11 @@
 import { unstable_cache, revalidateTag } from "next/cache";
 import { cache } from "react";
 import type { BlogPost, FaqEntry, Product, SiteSetting } from "@prisma/client";
+import { accountStockForProducts } from "./account-stock";
 import { catalogOrderBy } from "./catalog";
 import { prisma } from "./db";
+import { completeAccountOffer } from "./offer-terms";
+import { salesMode } from "./payments";
 
 export type PublicTag = "catalog" | "help" | "blog" | "settings";
 
@@ -75,7 +78,9 @@ const loadSettings = unstable_cache(
 
 export const getActiveProducts = cache(async (): Promise<Product[]> => {
   const rows = await loadProducts();
-  return rows.map((row) => reviveDates(row));
+  const products = rows.map((row) => reviveDates(row));
+  const offers = salesMode() === "LIVE" ? products.filter(completeAccountOffer) : products;
+  return accountStockForProducts(offers);
 });
 
 export const getActiveProduct = cache(async (id: string) => {

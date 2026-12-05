@@ -3,10 +3,10 @@ export function renewalDate(order: {
   status: string;
   paidAt: Date | null;
   createdAt: Date;
-  items: { isSubscription: boolean }[];
+  items: { isSubscription: boolean; usesAccountStock?: boolean }[];
 }): Date | null {
   if (order.status !== "PAID" && order.status !== "COMPLETED") return null;
-  if (!order.items.some((item) => item.isSubscription)) return null;
+  if (!order.items.some((item) => item.isSubscription && !item.usesAccountStock)) return null;
   const base = new Date(order.paidAt ?? order.createdAt);
   const next = new Date(base.getTime());
   next.setUTCDate(next.getUTCDate() + 30);

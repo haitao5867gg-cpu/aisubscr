@@ -1,0 +1,28 @@
+[Unit]
+Description=AISubScr staging shop
+After=network.target
+
+[Service]
+Type=simple
+User=aisubscr-staging
+Group=aisubscr-staging
+WorkingDirectory=/opt/aisubscr-staging-current
+EnvironmentFile=/opt/aisubscr-staging-shared/.env
+EnvironmentFile=-/opt/aisubscr-staging-shared/release.env
+ExecStart=/usr/bin/env NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 AISUBSCR_ENV=staging \
+  DATABASE_URL=file:/opt/aisubscr-staging-shared/staging.db UPLOADS_DIR=/opt/aisubscr-staging-shared/uploads \
+  NEXT_PUBLIC_SITE_URL=https://staging.aisubscr.com \
+  MAIL_PROVIDER=console PAYMENT_PROVIDER=mock R2_PUBLIC_BASE_URL= \
+  /usr/bin/node /opt/aisubscr-staging-current/node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3001
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/aisubscr-staging-shared /opt/aisubscr-staging-releases
+InaccessiblePaths=-/opt/aisubscr -/opt/aisubscr-current -/opt/aisubscr-releases -/opt/aisubscr-shared -/etc/aisubscr
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

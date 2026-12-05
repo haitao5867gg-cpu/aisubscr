@@ -1,5 +1,6 @@
 import { Prisma, type OrderDelivery } from "@prisma/client";
 import { z } from "zod";
+import { sellAccountStock } from "./account-stock";
 import { writeAudit, type AuditActor } from "./audit";
 import { prisma } from "./db";
 
@@ -31,6 +32,7 @@ export class DeliveryError extends Error {
 
 export function deliveryErrorKind(error: unknown) {
   if (error instanceof DeliveryError) return error.kind;
+  if (error instanceof Error && error.message === "ACCOUNT_UNAVAILABLE") return "stock";
   if (error instanceof Prisma.PrismaClientKnownRequestError && ["P2002", "P2025", "P2028", "P2034"].includes(error.code)) {
     return "conflict";
   }
@@ -52,7 +54,7 @@ export function saveOrderDelivery(orderId: string, input: z.infer<typeof adminDe
   return prisma.$transaction(async (tx) => {
     const order = await tx.order.findUnique({
       where: { id: orderId },
-      select: { status: true, delivery: true, items: { select: { isSubscription: true } } },
+      select: { status: true, delivery: true, items: { select: { isSubscription: true, accessDays: true } } },
     });
     if (!order) throw new DeliveryError("missing");
     const current = order.delivery;
@@ -69,7 +71,8 @@ export function saveOrderDelivery(orderId: string, input: z.infer<typeof adminDe
       change = { estimatedAt };
     } else {
       const endsAt = input.subscriptionEndsAt ? new Date(input.subscriptionEndsAt) : null;
-      if (endsAt ? endsAt <= now : order.items.some((item) => item.isSubscription)) throw new DeliveryError("invalid");
+      if (endsAt ? endsAt <= now : order.items.some((item) => item.isSubscription || item.accessDays !== null)) throw new DeliveryError("invalid");
+      if (!current?.publishedAt) await sellAccountStock(tx, orderId, now);
       change = {
         planName: input.planName,
         subscriptionEndsAt: endsAt,
@@ -115,6 +118,7 @@ export function handleCustomerDelivery(
     if (input.action === "demo") {
       if (order.status !== "PAID" || order.paymentProvider !== "MOCK") throw new DeliveryError("conflict");
       if (current?.publishedAt) return;
+      await sellAccountStock(tx, orderId, now);
       const subscriptionEndsAt = new Date(now);
       subscriptionEndsAt.setUTCDate(subscriptionEndsAt.getUTCDate() + 30);
       const sampleDelivery = { ...sample, publishedAt: now, subscriptionEndsAt };

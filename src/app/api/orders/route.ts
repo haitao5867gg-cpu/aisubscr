@@ -67,6 +67,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ order });
   } catch (e: unknown) {
     const code = e instanceof Error ? e.message : "";
+    if (code === "CHECKOUT_PAUSED") return NextResponse.json({ error: t.payment.notReady }, { status: 503 });
+    if (code === "OFFER_INCOMPLETE") return NextResponse.json({ error: t.shop.productMissing }, { status: 409 });
     const couponMessage = isCouponError(e) ? couponErrorMessage(code, t) : null;
     if (code === "CHECKOUT_CHANGED" || (expected.data && couponMessage)) {
       return NextResponse.json({ error: couponMessage || t.shop.quoteChanged }, { status: 409 });

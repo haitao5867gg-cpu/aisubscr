@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
 import { confirmOrderPayment } from "@/lib/payments/confirm";
-import { checkoutMethods } from "@/lib/payments";
+import { paymentMethodsForOrder } from "@/lib/payments";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/session";
 
@@ -20,7 +20,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
   const order = await prisma.order.findFirst({ where: { id, userId: session.userId } });
   if (!order) return NextResponse.json({ error: t.shop.orderFailed }, { status: 404 });
-  if (order.paymentProvider !== "MOCK" && (order.paymentProvider || !checkoutMethods().includes("MOCK"))) {
+  if (!paymentMethodsForOrder(order.salesMode).includes("MOCK") || (order.paymentProvider && order.paymentProvider !== "MOCK")) {
     return NextResponse.json({ error: t.payment.payFailed }, { status: 400 });
   }
 

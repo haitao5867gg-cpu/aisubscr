@@ -23,6 +23,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   } catch (error) {
     const kind = deliveryErrorKind(error);
     if (kind === "missing") return NextResponse.json({ error: t.api.orderMissing }, { status: 404 });
+    if (kind === "stock") return NextResponse.json({ error: t.delivery.stockUnavailable }, { status: 409 });
     if (kind === "conflict") return NextResponse.json({ error: t.delivery.conflict }, { status: 409 });
     throw error;
   }

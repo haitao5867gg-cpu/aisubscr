@@ -6,7 +6,7 @@ async function openCart(page: Page, ip: string) {
   await page.setExtraHTTPHeaders({ "x-real-ip": ip });
   await page.goto("/products");
   await page.getByRole("link", { name: "查看详情 · 示例商品 A" }).tap();
-  await page.getByRole("button", { name: "加入结算" }).tap();
+  await page.getByRole("button", { name: "加入购物车并去结算" }).tap();
   await expect(page.locator(".cart-line-total")).toHaveText("¥99.00");
   await expect(page.locator("main").getByRole("link", { name: "登录并返回结算" })).toHaveCount(1);
   await page.locator("main").getByRole("link", { name: "注册", exact: true }).tap();

@@ -33,6 +33,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { href: "/admin/analytics", label: zh.admin.analytics },
     { href: "/admin/orders", label: zh.admin.orders },
     { href: "/admin/products", label: zh.admin.products },
+    { href: "/admin/ai-accounts", label: zh.admin.aiAccounts.title },
     { href: "/admin/users", label: zh.admin.users },
     { href: "/admin/audit", label: zh.admin.audit },
     { href: "/admin/tickets", label: zh.admin.tickets },

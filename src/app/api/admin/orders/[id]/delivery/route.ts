@@ -25,6 +25,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const kind = deliveryErrorKind(error);
     if (kind === "missing") return NextResponse.json({ error: t.admin.orderMissing }, { status: 404 });
     if (kind === "invalid") return NextResponse.json({ error: t.delivery.invalid }, { status: 400 });
+    if (kind === "stock") return NextResponse.json({ error: t.delivery.stockUnavailable }, { status: 409 });
     if (kind === "conflict") return NextResponse.json({ error: t.delivery.conflict }, { status: 409 });
     throw error;
   }
