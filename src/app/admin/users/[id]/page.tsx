@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { formatRmb } from "@/lib/money";
 import { formatShanghai } from "@/lib/admin-stats";
+import { getSession } from "@/lib/session";
 import { AdminUserActions } from "@/components/AdminUserActions";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getDict } from "@/i18n";
@@ -24,6 +25,9 @@ export default async function AdminUserDetailPage({ params }: { params: Promise<
     },
   });
   if (!user) notFound();
+  const session = await getSession();
+  const canChangeRole = session.role === "ADMIN" && Boolean(session.userId) && session.userId !== user.id;
+  const roleLabel = user.role === "ADMIN" ? zh.admin.userRoles.ADMIN : zh.admin.userRoles.USER;
 
   return (
     <div className="stack">
@@ -31,13 +35,13 @@ export default async function AdminUserDetailPage({ params }: { params: Promise<
         <p className="eyebrow">{zh.admin.users}</p>
         <h1 className="page-title">{user.email}</h1>
         <p className="page-desc">
-          {user.name || "—"} · {zh.admin.role} {user.role} · {user.disabled ? zh.admin.disabled : zh.admin.enabled}
+          {user.name || "—"} · {zh.admin.role} {roleLabel} · {user.disabled ? zh.admin.disabled : zh.admin.enabled}
           {" · "}
           {formatShanghai(user.createdAt, locale)}
         </p>
       </div>
       <div className="card" style={{ padding: "1.1rem" }}>
-        <AdminUserActions userId={user.id} disabled={user.disabled} />
+        <AdminUserActions userId={user.id} role={user.role} disabled={user.disabled} canChangeRole={canChangeRole} />
       </div>
       <section className="stack">
         <h2 style={{ margin: 0, fontSize: "1.05rem" }}>{zh.admin.ordersOfUser}</h2>

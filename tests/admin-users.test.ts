@@ -69,6 +69,61 @@ it("disables a user, drops the existing session, and lets an enabled account log
   expect(audit[0]?.afterJson).toContain('"disabled":true');
 });
 
+it("lets an administrator change another user's role, revokes old sessions, and records each change", async () => {
+  const time = Date.now();
+  const password = "secret12";
+  const passwordHash = await hashPassword(password);
+  const target = await prisma.user.create({
+    data: { email: `role-target-${time}@example.com`, passwordHash },
+  });
+  const admin = await prisma.user.create({
+    data: { email: `role-admin-${time}@example.com`, passwordHash, role: "ADMIN" },
+  });
+  const changeRole = (id: string, role: string) => patchUser(
+    jsonRequest(`/api/admin/users/${id}`, { method: "PATCH", body: { role } }),
+    routeContext({ id }),
+  );
+  async function signIn(email: string) {
+    expect((await login(jsonRequest("/api/auth/login", { body: { email, password } }))).status).toBe(200);
+    return sessionSeal();
+  }
+
+  const memberSession = await signIn(target.email);
+  expect((await changeRole(target.id, "ADMIN")).status).toBe(403);
+  const adminSession = await signIn(admin.email);
+  expect((await changeRole(admin.id, "USER")).status).toBe(400);
+  expect((await changeRole(target.id, "OWNER")).status).toBe(400);
+
+  const promoted = await changeRole(target.id, "ADMIN");
+  expect(promoted.status).toBe(200);
+  expect(await promoted.json()).toMatchObject({ user: { role: "ADMIN", sessionVersion: 1 } });
+  const repeated = await changeRole(target.id, "ADMIN");
+  expect(await repeated.json()).toMatchObject({ user: { role: "ADMIN", sessionVersion: 1 } });
+
+  setSessionSeal(memberSession);
+  expect((await (await me()).json()).user).toBeNull();
+  const promotedSession = await signIn(target.email);
+  expect((await (await me()).json()).user.role).toBe("ADMIN");
+
+  setSessionSeal(adminSession);
+  const demoted = await changeRole(target.id, "USER");
+  expect(demoted.status).toBe(200);
+  expect(await demoted.json()).toMatchObject({ user: { role: "USER", sessionVersion: 2 } });
+  setSessionSeal(promotedSession);
+  expect((await (await me()).json()).user).toBeNull();
+
+  const audit = await prisma.auditLog.findMany({ where: { targetId: target.id }, orderBy: { createdAt: "asc" } });
+  expect(audit.map((record) => ({
+    action: record.action,
+    actor: record.actorId,
+    before: JSON.parse(record.beforeJson ?? "{}").role,
+    after: JSON.parse(record.afterJson ?? "{}").role,
+  }))).toEqual([
+    { action: "user.role_change", actor: admin.id, before: "USER", after: "ADMIN" },
+    { action: "user.role_change", actor: admin.id, before: "ADMIN", after: "USER" },
+  ]);
+});
+
 it("emails a password reset without putting the code in the audit log", async () => {
   const ip = nextIp();
   const email = `reset-admin-${Date.now()}@example.com`;
