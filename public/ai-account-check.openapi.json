@@ -1,0 +1,327 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "AISubScr AI account checks",
+    "version": "1.0.0",
+    "description": "List in-stock account references and write back observed account availability."
+  },
+  "servers": [
+    {
+      "url": "https://aisubscr.com",
+      "description": "Production after release"
+    },
+    {
+      "url": "http://127.0.0.1:3001",
+      "description": "Staging over the local SSH tunnel"
+    }
+  ],
+  "security": [
+    {
+      "accountCheckToken": []
+    }
+  ],
+  "paths": {
+    "/api/integrations/ai-accounts": {
+      "get": {
+        "operationId": "listAiAccountsToCheck",
+        "summary": "List in-stock AI accounts",
+        "description": "Match each account by platform and accountRef. Continue with nextCursor while retaining the same filters.",
+        "parameters": [
+          {
+            "name": "platform",
+            "in": "query",
+            "description": "Platform name, case-insensitive.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            }
+          },
+          {
+            "name": "checkedBefore",
+            "in": "query",
+            "description": "Include unchecked accounts and checks earlier than this time.",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Use nextCursor from the preceding page.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "In-stock accounts and pagination cursor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckQueue"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid filters.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token is missing or incorrect.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Integration is disabled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/integrations/ai-accounts/{id}/status": {
+      "patch": {
+        "operationId": "reportAiAccountCheck",
+        "summary": "Record a confirmed account check",
+        "description": "Use ACTIVE for confirmed usability and BANNED for confirmed enforcement. Preserve the current state when the result is uncertain. Retrying an identical timestamp and state returns applied=false.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from the account queue.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckReport"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Result recorded or identical retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid status or check time.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token is missing or incorrect.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Account is missing or the integration is disabled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Account was sold, a newer check exists, or the check predates the current stock entry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckError"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Check report exceeds the request size limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "accountCheckToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Dedicated account-check token for this environment."
+      }
+    },
+    "schemas": {
+      "CheckAccount": {
+        "type": "object",
+        "required": [
+          "id",
+          "platform",
+          "accountRef",
+          "checkStatus",
+          "checkedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "accountRef": {
+            "type": "string",
+            "description": "Account reference for matching with the checker."
+          },
+          "checkStatus": {
+            "type": "string",
+            "enum": [
+              "UNKNOWN",
+              "ACTIVE",
+              "BANNED"
+            ]
+          },
+          "checkedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "CheckQueue": {
+        "type": "object",
+        "required": [
+          "accounts",
+          "nextCursor"
+        ],
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckAccount"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "CheckReport": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "checkStatus",
+          "checkedAt"
+        ],
+        "properties": {
+          "checkStatus": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "BANNED"
+            ]
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Observation time, with at most 60 seconds of forward clock skew."
+          }
+        }
+      },
+      "CheckResult": {
+        "type": "object",
+        "required": [
+          "applied",
+          "account"
+        ],
+        "properties": {
+          "applied": {
+            "type": "boolean"
+          },
+          "account": {
+            "$ref": "#/components/schemas/CheckAccount"
+          }
+        }
+      },
+      "CheckError": {
+        "type": "object",
+        "required": [
+          "code",
+          "error"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

@@ -99,6 +99,25 @@ model Product {
   orderItems      OrderItem[]
 }
 
+model AiAccount {
+  id             String    @id @default(cuid())
+  platform       String
+  platformKey    String
+  accountRef     String
+  accountRefKey  String
+  stockStatus    String    @default("IN_STOCK") // IN_STOCK | SOLD
+  stockChangedAt DateTime  @default(now())
+  checkStatus    String    @default("UNKNOWN") // UNKNOWN | ACTIVE | BANNED
+  checkedAt      DateTime?
+  checkSource    String?   // ADMIN | TOOL
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([platformKey, accountRefKey])
+  @@index([stockStatus, id])
+  @@index([platformKey, stockStatus])
+}
+
 model Order {
   id              String   @id @default(cuid())
   orderNo         String   @unique
