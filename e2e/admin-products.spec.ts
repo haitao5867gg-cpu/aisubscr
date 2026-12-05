@@ -46,8 +46,13 @@ test("product validation names the affected fields and moves focus to the first 
   await expect(name).toHaveValue(productName);
 
   await days.fill("30");
+  await form.getByRole("checkbox", { name: "在商城显示" }).uncheck();
   await save.click();
-  await expect(page.locator("details").filter({ hasText: productName })).toHaveCount(1);
+  const row = page.locator("details").filter({ hasText: productName });
+  await expect(row.locator("summary")).toContainText("下架");
+  await row.locator("summary").click();
+  await row.getByRole("button", { name: "删除" }).click();
+  await expect(row).toHaveCount(0);
 });
 
 test("an admin creates, edits, unlists, and deletes a product", async ({ page }) => {
