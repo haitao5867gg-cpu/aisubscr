@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { accountStockForProducts } from "@/lib/account-stock";
 import { prisma } from "@/lib/db";
+import { salesMode } from "@/lib/payments";
 import { formatRmb } from "@/lib/money";
 import { RevenueChart } from "@/components/RevenueChart";
 import {
@@ -22,13 +24,16 @@ function fill(template: string, values: Record<string, string>) {
   return template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
 }
 
-export default async function AdminHome() {
+export default async function AdminHome({ searchParams }: { searchParams: Promise<{ mode?: string }> }) {
   const locale = await getLocale();
   const zh = getDict(locale);
   const since = shanghaiWindowStart(30);
+  const chosen = (await searchParams).mode;
+  const orderMode = chosen === "live" || (chosen !== "demo" && salesMode() === "LIVE") ? "LIVE" : "DEMO";
+  const selectedLabel = orderMode === "LIVE" ? zh.admin.liveOrders : zh.admin.demoOrders;
   const [orders, users, recent, openTickets, sold, pageViews, checkouts, paidEvents, products] = await Promise.all([
     prisma.order.findMany({
-      where: { OR: [{ createdAt: { gte: since } }, { paidAt: { gte: since } }] },
+      where: { salesMode: orderMode, OR: [{ createdAt: { gte: since } }, { paidAt: { gte: since } }] },
       select: { createdAt: true, paidAt: true, status: true, totalCents: true },
     }),
     prisma.user.findMany({
@@ -36,13 +41,14 @@ export default async function AdminHome() {
       select: { createdAt: true },
     }),
     prisma.order.findMany({
+      where: { salesMode: orderMode },
       include: { user: { select: { email: true } }, items: true },
       orderBy: { createdAt: "desc" },
       take: 8,
     }),
     prisma.ticket.count({ where: { status: "OPEN" } }),
     prisma.orderItem.findMany({
-      where: { order: { paidAt: { gte: since }, status: { in: [...REVENUE_STATUSES] } } },
+      where: { order: { salesMode: orderMode, paidAt: { gte: since }, status: { in: [...REVENUE_STATUSES] } } },
       select: { productId: true, productName: true, unitPriceCents: true, quantity: true },
     }),
     prisma.pageView.findMany({
@@ -58,7 +64,7 @@ export default async function AdminHome() {
       select: { visitorHash: true },
     }),
     prisma.product.findMany({
-      select: { id: true, name: true, stock: true, lowStockThreshold: true, active: true },
+      select: { id: true, name: true, stock: true, lowStockThreshold: true, active: true, usesAccountStock: true },
     }),
   ]);
   const summary = summarizeShop({ orders, users });
@@ -68,7 +74,7 @@ export default async function AdminHome() {
     checkoutVisitors: checkouts.map((row) => row.visitorHash),
     paidVisitors: paidEvents.map((row) => row.visitorHash),
   });
-  const low = lowStockList(products);
+  const low = lowStockList(await accountStockForProducts(products));
   const rangeLabel = {
     today: zh.admin.today,
     d7: zh.admin.days7,
@@ -88,6 +94,14 @@ export default async function AdminHome() {
       <div>
         <h1 className="page-title">{zh.admin.title}</h1>
         <p className="page-desc">{zh.admin.chartNote}</p>
+        <nav className="row" aria-label={selectedLabel}>
+          <Link href="/admin?mode=demo" className="btn btn-secondary" aria-current={orderMode === "DEMO" ? "page" : undefined}>
+            {zh.admin.demoOrders}
+          </Link>
+          <Link href="/admin?mode=live" className="btn btn-secondary" aria-current={orderMode === "LIVE" ? "page" : undefined}>
+            {zh.admin.liveOrders}
+          </Link>
+        </nav>
       </div>
       <div className="stat-grid">
         {summary.ranges.map((range) => (
@@ -123,7 +137,7 @@ export default async function AdminHome() {
           <Link href="/admin/tickets">{zh.admin.openTickets}</Link> {openTickets}
         </p>
       </section>
-      <section className="stack" aria-labelledby="funnel-title">
+      {orderMode === "DEMO" && <section className="stack" aria-labelledby="funnel-title">
         <div>
           <h2 id="funnel-title" style={{ margin: 0, fontSize: "1.05rem" }}>{zh.admin.funnel}</h2>
           <p className="muted" style={{ margin: "0.35rem 0 0" }}>{zh.admin.funnelDashboardLead}</p>
@@ -144,7 +158,7 @@ export default async function AdminHome() {
             );
           })}
         </div>
-      </section>
+      </section>}
       <div className="insight-grid">
         <section className="card" style={{ padding: "1rem" }} aria-labelledby="top-products-title">
           <h2 id="top-products-title" style={{ margin: "0 0 0.35rem", fontSize: "1.05rem" }}>{zh.admin.topProducts}</h2>

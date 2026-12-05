@@ -755,3 +755,23 @@
 .order-share { padding: 0 1rem; overflow-wrap: anywhere; }
 .order-share summary { padding-block: .65rem; min-height: 44px; cursor: pointer; }
 .order-share > a { display: inline-block; margin-bottom: .65rem; }
+
+.catalog-intro-followup { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .8rem; margin-top: .3rem; }
+.catalog-intro-followup .page-desc { margin: 0; }
+.catalog-mobile-tools { display: none; }
+
+@media (max-width: 640px) {
+  .store-catalog .catalog-intro { padding: .85rem 1rem; margin-bottom: .65rem; }
+  .catalog-desktop-tools, .catalog-desktop-sorts { display: none; }
+  .catalog-mobile-tools { display: block; }
+  .catalog-mobile-tools summary {
+    min-height: 44px;
+    padding: .6rem .85rem;
+    cursor: pointer;
+    color: var(--text-secondary);
+    font-weight: 650;
+  }
+  .catalog-mobile-fields { display: grid; gap: .5rem; padding: 0 .7rem .7rem; }
+  .catalog-mobile-fields .catalog-sorts { margin: 0; }
+  .store-catalog .catalog-results { padding: .65rem .15rem .5rem; }
+}

@@ -7,7 +7,12 @@ import { canAdminSet } from "@/lib/payments/states";
 
 const ACTIONS = ["PAID", "REFUNDED", "CANCELLED", "COMPLETED"] as const;
 
-export function AdminOrderActions({ orderId, status, tracksDelivery }: { orderId: string; status: string; tracksDelivery: boolean }) {
+export function AdminOrderActions({ orderId, status, tracksDelivery, live }: {
+  orderId: string;
+  status: string;
+  tracksDelivery: boolean;
+  live: boolean;
+}) {
   const zh = useDict();
   const router = useRouter();
   const [note, setNote] = useState("");
@@ -48,7 +53,7 @@ export function AdminOrderActions({ orderId, status, tracksDelivery }: { orderId
   }
 
   const available = ACTIONS.filter((next) =>
-    next !== status && (!tracksDelivery || next !== "COMPLETED") && canAdminSet(status, next),
+    next !== status && (!live || (next !== "PAID" && next !== "REFUNDED")) && (!tracksDelivery || next !== "COMPLETED") && canAdminSet(status, next),
   );
   if (!available.length) return null;
 

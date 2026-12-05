@@ -45,6 +45,7 @@ export type VerifiedNotification =
  */
 export interface PaymentProvider {
   readonly name: ProviderName;
+  readonly supportsCheckout: boolean;
   isConfigured(): boolean;
   createPayment(input: CreatePaymentInput): Promise<CreatePaymentResult>;
   verifyNotification(input: NotificationRequest): Promise<VerifiedNotification>;

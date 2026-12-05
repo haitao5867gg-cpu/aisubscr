@@ -4,7 +4,7 @@ import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
 import { prisma } from "@/lib/db";
 import { expireOrderIfDue } from "@/lib/order-expiry";
-import { checkoutMethods, getPaymentProvider, PaymentProviderNotReadyError } from "@/lib/payments";
+import { paymentMethodsForOrder, getPaymentProvider, PaymentProviderNotReadyError } from "@/lib/payments";
 import { claimPayableOrder } from "@/lib/payments/claim";
 import { getSession } from "@/lib/session";
 import { siteUrl } from "@/lib/site";
@@ -32,11 +32,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: t.payment.payFailed }, { status: 400 });
   const method = parsed.data.method;
-  const methods = checkoutMethods();
+  const methods = paymentMethodsForOrder(order.salesMode);
   const provider = getPaymentProvider(method);
-  const resumeDemo = order.status === "PAYING" && order.paymentProvider === "MOCK" && provider.name === "MOCK";
-  if (!methods.includes("MOCK") && !methods.includes(method) && !resumeDemo) {
-    return NextResponse.json({ error: t.payment.notReady }, { status: 501 });
+  if (!provider || (!methods.includes("MOCK") && !methods.includes(method))) {
+    return NextResponse.json({ error: t.payment.notReady }, { status: 503 });
   }
   const paymentDetails = { paymentMethod: method, paymentProvider: provider.name };
   const moved = await claimPayableOrder(order.id, paymentDetails);

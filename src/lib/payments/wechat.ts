@@ -23,6 +23,7 @@ function filled(name: string) {
  */
 export const wechatPayProvider: PaymentProvider = {
   name: "WECHAT",
+  supportsCheckout: false,
   isConfigured() {
     return REQUIRED.every((name) => filled(name));
   },

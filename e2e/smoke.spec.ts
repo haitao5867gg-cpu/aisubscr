@@ -108,7 +108,7 @@ test("add to cart, mock pay, and mark the order paid", async ({ page }) => {
 
   await page.goto("/");
   await page.getByRole("link", { name: /查看详情 · / }).click();
-  await page.getByRole("button", { name: "加入结算" }).click();
+  await page.getByRole("button", { name: "加入购物车并去结算" }).click();
   await expect(page).toHaveURL(/\/cart$/);
   await expect(page.getByText("示例商品 A", { exact: true })).toBeVisible();
 
@@ -206,7 +206,7 @@ test("a promo code discounts checkout and the unpaid order shows a countdown", a
 
   await page.goto("/");
   await page.getByRole("link", { name: /查看详情 · / }).click();
-  await page.getByRole("button", { name: "加入结算" }).click();
+  await page.getByRole("button", { name: "加入购物车并去结算" }).click();
   await expect(page).toHaveURL(/\/cart$/);
   await page.getByLabel("优惠码").fill("SAVE10");
   await page.getByRole("button", { name: "使用" }).click();

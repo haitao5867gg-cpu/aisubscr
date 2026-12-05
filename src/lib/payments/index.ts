@@ -10,28 +10,37 @@ const byName: Record<ProviderName, PaymentProvider> = {
   ALIPAY: alipayProvider,
 };
 
-/**
- * MOCK stays the default. A live provider is selected only when
- * PAYMENT_PROVIDER names it and every placeholder env var for it is set.
- * Even then, the skeleton createPayment refuses to invent a charge.
- */
-export function getPaymentProvider(method: PaymentMethod): PaymentProvider {
-  if (isStaging()) return mockPaymentProvider;
-  const selected = (process.env.PAYMENT_PROVIDER || "mock").trim().toLowerCase();
-  if (selected === "wechat" && method === "WECHAT" && wechatPayProvider.isConfigured()) return wechatPayProvider;
-  if (selected === "alipay" && method === "ALIPAY" && alipayProvider.isConfigured()) return alipayProvider;
-  return mockPaymentProvider;
+export function salesMode(): "DEMO" | "LIVE" | "CLOSED" {
+  const configured = process.env.AISUBSCR_SALES_MODE?.trim().toLowerCase();
+  if (!configured || configured === "demo") return "DEMO";
+  if (configured === "live" && !isStaging()) return "LIVE";
+  return "CLOSED";
 }
 
 export function checkoutMethods(): PaymentMethod[] {
-  const methods = (["WECHAT", "ALIPAY"] as const).filter((method) => getPaymentProvider(method).name === method);
-  return methods.length ? methods : ["MOCK"];
+  const mode = salesMode();
+  if (mode === "DEMO") return ["MOCK"];
+  if (mode !== "LIVE") return [];
+
+  const selected = process.env.PAYMENT_PROVIDER?.trim().toUpperCase();
+  if (selected !== "WECHAT" && selected !== "ALIPAY") return [];
+  const provider = byName[selected];
+  return provider.supportsCheckout && provider.isConfigured() ? [selected] : [];
+}
+
+export function getPaymentProvider(method: PaymentMethod): PaymentProvider | null {
+  if (salesMode() === "DEMO") return mockPaymentProvider;
+  return checkoutMethods().includes(method) ? byName[method] : null;
+}
+
+export function paymentMethodsForOrder(mode: string): PaymentMethod[] {
+  return mode === salesMode() ? checkoutMethods() : [];
 }
 
 export function getProviderByName(name: string): PaymentProvider | null {
   const key = name.trim().toUpperCase();
-  if (isStaging() && key !== "MOCK") return null;
-  if (key === "MOCK" || key === "WECHAT" || key === "ALIPAY") return byName[key];
+  if (key === "MOCK") return salesMode() === "DEMO" ? mockPaymentProvider : null;
+  if (!isStaging() && (key === "WECHAT" || key === "ALIPAY")) return byName[key];
   return null;
 }
 

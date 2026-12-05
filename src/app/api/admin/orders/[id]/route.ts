@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
+import { releaseAccountStock } from "@/lib/account-stock";
 import { actorFrom, writeAudit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { deliverOrderPaid } from "@/lib/mail/notices";
@@ -52,6 +53,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     include: { user: { select: { email: true } }, items: { select: { productName: true, quantity: true } }, delivery: true },
   });
   if (!current) return NextResponse.json({ error: t.admin.orderMissing }, { status: 404 });
+  if (current.salesMode === "LIVE" && ["PAID", "REFUNDED"].includes(parsed.data.status)) {
+    return NextResponse.json({ error: t.payment.checkStatus }, { status: 409 });
+  }
   if (parsed.data.status === "COMPLETED" && current.delivery) {
     return NextResponse.json({ error: t.delivery.buyerConfirms, status: 409 });
   }
@@ -75,6 +79,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       });
       if (updated.count !== 1) throw new Error("CONFLICT");
       if (closingUnpaid) await releaseUnpaidHold(tx, id);
+      if (parsed.data.status === "REFUNDED") await releaseAccountStock(tx, id);
       const fresh = await tx.order.findUniqueOrThrow({ where: { id } });
       await writeAudit(tx, {
         ...actor,
@@ -93,7 +98,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
     throw error;
   }
-  if (closingUnpaid) refreshPublic("catalog");
+  if (closingUnpaid || parsed.data.status === "REFUNDED") refreshPublic("catalog");
   if (newlyPaid) {
     await deliverOrderPaid({
       to: current.user.email,

@@ -38,7 +38,7 @@ test("dashboard shows paid revenue, the funnel, and a low-stock product", async 
   await page.goto("/");
   await viewed;
   await page.getByRole("link", { name: /查看详情 · / }).first().click();
-  await page.getByRole("button", { name: "加入结算" }).click();
+  await page.getByRole("button", { name: "加入购物车并去结算" }).click();
   await expect(page).toHaveURL(/\/cart$/);
   await page.getByRole("button", { name: "提交订单" }).click();
   await expect(page).toHaveURL(/\/orders\//);

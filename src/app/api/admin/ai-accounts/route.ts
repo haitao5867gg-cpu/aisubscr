@@ -26,6 +26,9 @@ export async function POST(req: NextRequest) {
     const account = await createAiAccount(parsed.data, actorFrom(session));
     return NextResponse.json({ account }, { status: 201 });
   } catch (error) {
+    if (error instanceof Error && error.message === "ACCOUNT_PRODUCT_INVALID") {
+      return NextResponse.json({ error: t.admin.aiAccounts.productInvalid }, { status: 400 });
+    }
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       return NextResponse.json({ error: t.admin.aiAccounts.duplicate }, { status: 409 });
     }

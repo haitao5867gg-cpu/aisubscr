@@ -1,9 +1,12 @@
+import { reserveAccountStock } from "./account-stock";
 import { writeAudit } from "./audit";
 import { lineQuantity, MAX_LINE_QUANTITY } from "./catalog";
 import { checkoutCartKey, type CheckoutQuote } from "./checkout";
 import { reserveCoupon } from "./coupons";
 import { prisma } from "./db";
 import { orderExpiresAt, resolveExpireMinutes } from "./order-expiry";
+import { completeAccountOffer, offerTerms, offerVersion } from "./offer-terms";
+import { checkoutMethods, salesMode } from "./payments";
 
 export function generateOrderNo() {
   const now = new Date();
@@ -20,6 +23,8 @@ export async function createOrderFromItems(
   items: { productId: string; quantity: number }[],
   opts?: { isRenewal?: boolean; parentOrderId?: string; couponCode?: string | null; expected?: CheckoutQuote },
 ) {
+  const mode = salesMode();
+  if (mode === "CLOSED" || !checkoutMethods().length) throw new Error("CHECKOUT_PAUSED");
   if (!items.length) throw new Error("EMPTY_CART");
 
   const merged = new Map<string, number>();
@@ -45,19 +50,22 @@ export async function createOrderFromItems(
     const orderItems = ids.map((id) => {
       const product = productMap.get(id)!;
       const quantity = merged.get(id)!;
-      if (product.stock !== null && product.stock < quantity) throw new Error("OUT_OF_STOCK");
+      if (mode === "LIVE" && !completeAccountOffer(product)) throw new Error("OFFER_INCOMPLETE");
+      if (!product.usesAccountStock && product.stock !== null && product.stock < quantity) throw new Error("OUT_OF_STOCK");
       subtotalCents += product.priceCents * quantity;
       return {
         productId: product.id,
         productName: product.name,
         unitPriceCents: product.priceCents,
         quantity,
-        stockReserved: product.stock !== null,
+        stockReserved: !product.usesAccountStock && product.stock !== null,
         isSubscription: product.isSubscription,
+        usesAccountStock: product.usesAccountStock,
+        ...offerTerms(product),
       };
     });
 
-    if (opts?.expected && checkoutCartKey(orderItems) !== opts.expected.cartKey) {
+    if (opts?.expected && checkoutCartKey(orderItems.map((item) => ({ ...item, offerVersion: offerVersion(item) }))) !== opts.expected.cartKey) {
       throw new Error("CHECKOUT_CHANGED");
     }
 
@@ -93,6 +101,7 @@ export async function createOrderFromItems(
         couponId: reserved?.couponId ?? null,
         expiresAt,
         status: "PENDING",
+        salesMode: mode,
         isRenewal: opts?.isRenewal ?? false,
         parentOrderId: opts?.parentOrderId,
         items: { create: orderItems },
@@ -100,6 +109,11 @@ export async function createOrderFromItems(
       },
       include: { items: true },
     });
+
+    const reservedAt = new Date();
+    for (const line of order.items) {
+      if (line.usesAccountStock) await reserveAccountStock(tx, line, reservedAt);
+    }
 
     if (reserved) {
       await tx.couponRedemption.create({

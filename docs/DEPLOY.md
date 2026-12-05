@@ -212,3 +212,17 @@ location /uploads/ {
 - 不要删除 `/opt/aisubscr-shared/uploads` 或 `production.db`。
 - 不要在发布目录里放上传文件的实体拷贝。脚本发现这种情况会停止，避免把用户文件清掉。
 - 健康检查走的是本机 `127.0.0.1:3000`，不经过页面缓存。`GIT_COMMIT` 必须由 `release.env` 注入，否则 `commit` 为 `null`，脚本会判定失败并切回。
+
+## 经测试站核验的正式发布
+
+升级备份脚本后，每次成功上传会在服务器备份目录写入最近一次远端备份回执。发布前先运行正式备份。使用同一版本内容在测试站完成验收，再执行：
+
+~~~bash
+bash /opt/aisubscr/scripts/deploy.sh --environment production --repo /opt/aisubscr --ref origin/main --verify-staging
+~~~
+
+该参数比较正式提交和测试站提交的文件树，也会检查正式备份回执是否在最近 26 小时内。合并产生新提交号时，核验仍以已测试的文件内容为准。
+
+在服务器运行 `python3 scripts/recovery.py status --environment production` 可以查看最近一次远端备份。该命令在回执缺失、过期或环境不匹配时返回失败，便于监控。测试站可以用相同命令将环境参数改为 `staging`。
+
+首笔真实交易开放前，确认候选回滚版本也支持正式与模拟模式区分，以及按账号预留库存。涉及真实订单的回滚先暂停收款，再核对在途订单和已付款记录。

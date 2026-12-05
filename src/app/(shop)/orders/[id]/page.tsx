@@ -18,7 +18,7 @@ import { getLocale } from "@/i18n/server";
 import { OrderCountdown } from "@/components/OrderCountdown";
 import { expireDueOrders } from "@/lib/order-expiry";
 import { pageMeta } from "@/lib/seo";
-import { checkoutMethods } from "@/lib/payments";
+import { paymentMethodsForOrder } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +50,8 @@ export default async function OrderDetailPage({
     include: { items: true, tickets: true, delivery: true },
   });
   if (!order) notFound();
-  const canRenew = ["PAID", "COMPLETED"].includes(order.status) && order.items.some((item) => item.isSubscription);
+  const methods = paymentMethodsForOrder(order.salesMode);
+  const canRenew = ["PAID", "COMPLETED"].includes(order.status) && order.items.some((item) => item.isSubscription && !item.usesAccountStock);
   const renews = renewalDate(order);
   const shareUrl = `/order/${order.publicToken}`;
 
@@ -83,19 +84,20 @@ export default async function OrderDetailPage({
           couponCode={order.couponCode}
           paymentMethod={order.paymentMethod}
           paymentProvider={order.paymentProvider}
+          salesMode={order.salesMode}
           isRenewal={order.isRenewal}
           renewalDay={renews ? formatDay(renews) : null}
           items={order.items}
         />
         <div className="detail-main stack">
-          {(order.status === "PENDING" || order.status === "PAYING") && (
+          {(order.status === "PENDING" || order.status === "PAYING") && (methods.length ? (
             <PayPanel
               key={order.status}
               orderId={order.id}
-              methods={order.paymentProvider === "MOCK" ? ["MOCK"] : checkoutMethods()}
+              methods={methods}
               awaitingConfirmation={order.status === "PAYING" && Boolean(order.paymentProvider && order.paymentProvider !== "MOCK")}
             />
-          )}
+          ) : <div className="alert alert-warn" role="status">{zh.payment.notReady}</div>)}
           <OrderDeliveryPanel
             orderId={order.id}
             status={order.status}
@@ -108,6 +110,7 @@ export default async function OrderDetailPage({
           {canRenew && <div className="row"><RenewButton orderId={order.id} /></div>}
           {["PAID", "COMPLETED", "REFUNDED"].includes(order.status) && (
             <>
+              <a className="text-link" href="#order-support">{zh.delivery.needsHelp}</a>
               <div id="order-support">
                 <TicketForm orderId={order.id} />
               </div>

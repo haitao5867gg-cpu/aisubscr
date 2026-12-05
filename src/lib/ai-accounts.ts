@@ -6,6 +6,7 @@ import { prisma } from "./db";
 export const aiAccountStockStatus = z.enum(["IN_STOCK", "SOLD"]);
 export const aiAccountCheckStatus = z.enum(["UNKNOWN", "ACTIVE", "BANNED"]);
 const platformName = z.string().trim().min(1).max(60).regex(/^[^\p{Cc}]+$/u);
+const linkedProductId = z.string().trim().min(1).max(80).nullable();
 const checkedAt = z.string().datetime({ offset: true }).transform((value) => new Date(value));
 
 export type AiAccountStockStatus = z.infer<typeof aiAccountStockStatus>;
@@ -14,11 +15,13 @@ export type AiAccountCheckStatus = z.infer<typeof aiAccountCheckStatus>;
 export const aiAccountCreate = z.object({
   platform: platformName,
   accountRef: z.string().trim().min(1).max(180).regex(/^[^\p{Cc}]+$/u),
+  productId: linkedProductId.optional(),
 }).strict();
 
 export const aiAccountAdminEdit = z.union([
   z.object({ stockStatus: aiAccountStockStatus }).strict(),
   z.object({ checkStatus: aiAccountCheckStatus }).strict(),
+  z.object({ productId: linkedProductId }).strict(),
 ]);
 
 export const aiAccountCheckQuery = z.object({
@@ -53,6 +56,7 @@ function aiAccountRefKey(value: string) {
 function auditSnapshot(account: AiAccount) {
   return {
     platform: account.platform,
+    productId: account.productId,
     stockStatus: account.stockStatus,
     checkStatus: account.checkStatus,
     checkedAt: account.checkedAt,
@@ -63,6 +67,9 @@ function auditSnapshot(account: AiAccount) {
 export function createAiAccount(input: z.infer<typeof aiAccountCreate>, actor: AuditActor) {
   const platformKey = aiPlatformKey(input.platform);
   return prisma.$transaction(async (tx) => {
+    if (input.productId && !await tx.product.findFirst({ where: { id: input.productId, usesAccountStock: true }, select: { id: true } })) {
+      throw new Error("ACCOUNT_PRODUCT_INVALID");
+    }
     const existingPlatform = await tx.aiAccount.findFirst({
       where: { platformKey },
       select: { platform: true },
@@ -72,6 +79,7 @@ export function createAiAccount(input: z.infer<typeof aiAccountCreate>, actor: A
         platform: existingPlatform?.platform ?? input.platform,
         platformKey,
         accountRef: input.accountRef,
+        productId: input.productId,
         accountRefKey: aiAccountRefKey(input.accountRef),
       },
     });
@@ -94,7 +102,15 @@ export function editAiAccount(id: string, input: z.infer<typeof aiAccountAdminEd
     const now = new Date();
     let data: Prisma.AiAccountUpdateInput;
     let action: string;
-    if ("stockStatus" in input) {
+    if ("productId" in input) {
+      if (previous.orderItemId || previous.stockStatus === "SOLD") return { kind: "allocated" } as const;
+      if (input.productId && !await tx.product.findFirst({ where: { id: input.productId, usesAccountStock: true }, select: { id: true } })) {
+        return { kind: "product" } as const;
+      }
+      action = "ai_account.product";
+      data = { product: input.productId ? { connect: { id: input.productId } } : { disconnect: true }, stockChangedAt: now };
+    } else if ("stockStatus" in input) {
+      if (previous.orderItemId) return { kind: "allocated" } as const;
       if (previous.stockStatus === input.stockStatus) return { kind: "ok", account: previous } as const;
       action = "ai_account.stock";
       data = { stockStatus: input.stockStatus, stockChangedAt: now };

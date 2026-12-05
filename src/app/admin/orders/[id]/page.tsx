@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { formatRmb } from "@/lib/money";
 import { formatShanghai } from "@/lib/admin-stats";
@@ -8,6 +8,7 @@ import { AdminDeliveryForm } from "@/components/AdminDeliveryForm";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
+import { requireAdmin } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -24,9 +25,19 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
   const locale = await getLocale();
   const zh = getDict(locale);
   const { id } = await params;
+  try {
+    await requireAdmin();
+  } catch (error) {
+    if (error instanceof Error) {
+      if (error.message === "UNAUTHORIZED") redirect("/login?next=/admin");
+      if (error.message === "FORBIDDEN") redirect("/");
+      if (error.message === "TOTP_ENROLLMENT_REQUIRED") redirect("/admin/security");
+    }
+    throw error;
+  }
   const order = await prisma.order.findUnique({
     where: { id },
-    include: { user: { select: { id: true, email: true, name: true } }, items: true, delivery: true },
+    include: { user: { select: { id: true, email: true, name: true } }, items: { include: { aiAccounts: { select: { id: true, platform: true, accountRef: true, checkStatus: true } } } }, delivery: true },
   });
   if (!order) notFound();
   const confirmedAt = order.delivery?.confirmedAt;
@@ -73,13 +84,23 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
           {order.items.map((item) => (
             <li key={item.id}>
               {item.productName} × {item.quantity} · {formatRmb(item.unitPriceCents)}
+              {item.aiAccounts.length > 0 && (
+                <ul className="plain-list muted">
+                  {item.aiAccounts.map((account) => (
+                    <li key={account.id}>{account.platform} · {account.accountRef} · {
+                      account.checkStatus === "ACTIVE" ? zh.admin.aiAccounts.checkStatus.ACTIVE :
+                      account.checkStatus === "BANNED" ? zh.admin.aiAccounts.checkStatus.BANNED : zh.admin.aiAccounts.checkStatus.UNKNOWN
+                    }</li>
+                  ))}
+                </ul>
+              )}
             </li>
           ))}
         </ul>
         {order.delivery?.publishedAt && <div>{zh.delivery.deliveredAt} · {formatShanghai(order.delivery.publishedAt, locale)}</div>}
         {confirmedAt && <div>{zh.delivery.confirmedAt} · {formatShanghai(confirmedAt, locale)}</div>}
         {confirmationTime && <div>{zh.delivery.confirmationTime} · {confirmationTime}</div>}
-        <AdminOrderActions orderId={order.id} status={order.status} tracksDelivery={Boolean(order.delivery)} />
+        <AdminOrderActions orderId={order.id} status={order.status} tracksDelivery={Boolean(order.delivery)} live={order.salesMode === "LIVE"} />
       </div>
       {order.status === "PAID" && (
         <AdminDeliveryForm
@@ -87,7 +108,7 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
           orderId={order.id}
           version={order.delivery?.version ?? 0}
           published={Boolean(order.delivery?.publishedAt)}
-          requiresExpiry={order.items.some((item) => item.isSubscription)}
+          requiresExpiry={order.items.some((item) => item.isSubscription || item.accessDays !== null)}
           estimatedAt={order.delivery?.estimatedAt?.toISOString() ?? null}
           subscriptionEndsAt={order.delivery?.subscriptionEndsAt?.toISOString() ?? null}
           planName={order.delivery?.planName ?? order.items[0]?.productName ?? ""}

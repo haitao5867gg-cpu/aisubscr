@@ -15,6 +15,7 @@ function asMethod(value: unknown): PaymentMethod {
 /** Local preview provider. The pay page says 模拟支付. No money moves. */
 export const mockPaymentProvider: PaymentProvider = {
   name: "MOCK",
+  supportsCheckout: true,
   isConfigured() {
     return true;
   },

@@ -21,6 +21,7 @@ type PlatformSummary = {
   ACTIVE: number;
   BANNED: number;
   UNKNOWN: number;
+  RESERVED: number;
 };
 
 export default async function AdminAiAccountsPage({
@@ -43,33 +44,49 @@ export default async function AdminAiAccountsPage({
   const t = getDict(locale);
   const messages = t.admin.aiAccounts;
   const platform = typeof params.platform === "string" ? aiPlatformKey(params.platform.slice(0, 60)) : "";
+  const reserved = params.stock === "RESERVED";
   const stock = aiAccountStockStatus.safeParse(params.stock);
   const status = aiAccountCheckStatus.safeParse(params.check);
   const query = typeof params.q === "string" ? params.q.trim().slice(0, 180) : "";
   const where: Prisma.AiAccountWhereInput = {
     platformKey: platform || undefined,
-    stockStatus: stock.success ? stock.data : undefined,
+    stockStatus: reserved ? "IN_STOCK" : stock.success ? stock.data : undefined,
+    orderItemId: reserved ? { not: null } : stock.data === "IN_STOCK" ? null : undefined,
     checkStatus: status.success ? status.data : undefined,
     accountRef: query ? { contains: query } : undefined,
   };
-  const [groups, count] = await Promise.all([
+  const [groups, reservedGroups, count, products] = await Promise.all([
     prisma.aiAccount.groupBy({
       by: ["platformKey", "platform", "stockStatus", "checkStatus"],
+      where: { OR: [{ orderItemId: null }, { stockStatus: "SOLD" }] },
       _count: { _all: true },
       orderBy: [{ platformKey: "asc" }, { platform: "asc" }],
     }),
+    prisma.aiAccount.groupBy({
+      by: ["platformKey", "platform"],
+      where: { stockStatus: "IN_STOCK", orderItemId: { not: null } },
+      _count: { _all: true },
+    }),
     prisma.aiAccount.count({ where }),
+    prisma.product.findMany({ where: { usesAccountStock: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
   const platforms = new Map<string, PlatformSummary>();
   for (const group of groups) {
     const current = platforms.get(group.platformKey) ?? {
-      platform: group.platform, IN_STOCK: 0, SOLD: 0, ACTIVE: 0, BANNED: 0, UNKNOWN: 0,
+      platform: group.platform, IN_STOCK: 0, SOLD: 0, ACTIVE: 0, BANNED: 0, UNKNOWN: 0, RESERVED: 0,
     };
     const stockStatus = aiAccountStockStatus.parse(group.stockStatus);
     current[stockStatus] += group._count._all;
     if (stockStatus === "IN_STOCK") {
       current[aiAccountCheckStatus.parse(group.checkStatus)] += group._count._all;
     }
+    platforms.set(group.platformKey, current);
+  }
+  for (const group of reservedGroups) {
+    const current = platforms.get(group.platformKey) ?? {
+      platform: group.platform, IN_STOCK: 0, SOLD: 0, ACTIVE: 0, BANNED: 0, UNKNOWN: 0, RESERVED: 0,
+    };
+    current.RESERVED += group._count._all;
     platforms.set(group.platformKey, current);
   }
   const totalPages = Math.max(1, Math.ceil(count / PAGE_SIZE));
@@ -79,13 +96,15 @@ export default async function AdminAiAccountsPage({
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     skip: (page - 1) * PAGE_SIZE,
     take: PAGE_SIZE,
+    include: { product: { select: { name: true } }, orderItem: { select: { orderId: true } } },
   });
   const checkerEnabled = (process.env.AI_ACCOUNT_CHECK_TOKEN?.trim().length ?? 0) >= 32;
 
   function href(index: number) {
     const search = new URLSearchParams({ page: String(index) });
     if (platform) search.set("platform", platform);
-    if (stock.success) search.set("stock", stock.data);
+    if (reserved) search.set("stock", "RESERVED");
+    else if (stock.success) search.set("stock", stock.data);
     if (status.success) search.set("check", status.data);
     if (query) search.set("q", query);
     return "/admin/ai-accounts?" + search;
@@ -110,13 +129,14 @@ export default async function AdminAiAccountsPage({
                 <div><dt>{messages.ready}</dt><dd>{stats.ACTIVE}</dd></div>
                 <div><dt>{messages.waiting}</dt><dd>{stats.UNKNOWN}</dd></div>
                 <div><dt>{messages.blocked}</dt><dd>{stats.BANNED}</dd></div>
+                <div><dt>{messages.reserveStatus}</dt><dd>{stats.RESERVED}</dd></div>
                 <div><dt>{messages.stockStatus.SOLD}</dt><dd>{stats.SOLD}</dd></div>
               </dl>
             </section>
           ))}
         </div>
       )}
-      <AdminAiAccountCreate platforms={[...platforms.values()].map((item) => item.platform)} />
+      <AdminAiAccountCreate platforms={[...platforms.values()].map((item) => item.platform)} products={products} />
 
       <form className="card filter-bar ai-account-filters" method="get">
         <div>
@@ -128,8 +148,9 @@ export default async function AdminAiAccountsPage({
         </div>
         <div>
           <label className="label" htmlFor="ai-list-stock">{messages.stock}</label>
-          <select className="input" id="ai-list-stock" name="stock" defaultValue={stock.success ? stock.data : ""}>
+          <select className="input" id="ai-list-stock" name="stock" defaultValue={reserved ? "RESERVED" : stock.success ? stock.data : ""}>
             <option value="">{messages.allStock}</option>
+            <option value="RESERVED">{messages.reserveStatus}</option>
             {Object.entries(messages.stockStatus).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
           </select>
         </div>
@@ -157,18 +178,27 @@ export default async function AdminAiAccountsPage({
               <h2>{account.accountRef}</h2>
               <div className="row">
                 <span className="muted">{account.platform}</span>
-                <span className="badge badge-example">{messages.stockStatus[stockStatus]}</span>
+                <span className="badge badge-example">{stockStatus === "IN_STOCK" && account.orderItemId ? messages.reserveStatus : messages.stockStatus[stockStatus]}</span>
                 <span className={"badge " + (checkStatus === "ACTIVE" ? "badge-paid" : checkStatus === "BANNED" ? "badge-failed" : "badge-example")}>
                   {messages.checkStatus[checkStatus]}
                 </span>
               </div>
+              {(account.product || account.orderItem) && (
+                <div className="row">
+                  {account.product && <span className="muted">{account.product.name}</span>}
+                  {account.orderItem && <a className="text-link" href={"/admin/orders/" + account.orderItem.orderId}>{t.admin.orders}</a>}
+                </div>
+              )}
               <p className="muted">
                 {account.checkedAt && account.checkSource
                   ? <>{messages.lastChecked} {formatShanghai(account.checkedAt, locale)} · {account.checkSource === "TOOL" ? messages.sourceTool : messages.sourceAdmin}</>
                   : messages.neverChecked}
               </p>
             </div>
-            <AdminAiAccountActions account={{ id: account.id, stockStatus, checkStatus }} />
+            <AdminAiAccountActions
+              account={{ id: account.id, stockStatus, checkStatus, productId: account.productId, allocated: Boolean(account.orderItemId) }}
+              products={products}
+            />
           </article>
         );
       })}

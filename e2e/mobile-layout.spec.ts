@@ -66,6 +66,18 @@ test("phone-width storefront and account pages stay within the viewport", async 
   }
 });
 
+test("the first catalog offer is visible before scrolling at 320px", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/products");
+  const offer = page.locator(".plan-card").first();
+  await expect(offer.getByRole("heading")).toBeVisible();
+  const detail = offer.getByRole("link", { name: /查看详情/ });
+  const button = await detail.boundingBox();
+  expect(button && button.y + button.height).toBeLessThanOrEqual(720);
+  await page.getByText("筛选与排序", { exact: true }).tap();
+  await expect(page.getByRole("navigation", { name: "商品排序" })).toBeVisible();
+});
+
 test("compact checkout and support work from a 320px touch screen", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/products");
@@ -74,7 +86,7 @@ test("compact checkout and support work from a 320px touch screen", async ({ pag
   const description = page.locator(".store-detail .detail-main");
   await expect(purchase).toBeVisible();
   expect((await purchase.boundingBox())!.y).toBeLessThan((await description.boundingBox())!.y);
-  await purchase.getByRole("button", { name: "加入结算", exact: true }).tap();
+  await purchase.getByRole("button", { name: "加入购物车并去结算", exact: true }).tap();
   await expect(page).toHaveURL((url) => url.pathname === "/cart");
   await page.getByRole("link", { name: "注册", exact: true }).last().tap();
   await expect(page).toHaveURL((url) => url.pathname === "/register" && url.searchParams.get("next") === "/cart");

@@ -34,7 +34,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (input.expectedStock !== undefined && before.stock !== input.expectedStock) {
       return { kind: "stock-changed" } as const;
     }
-    const product = await tx.product.update({ where: { id }, data: productPatchData(input) });
+    const data = productPatchData(input);
+    if (input.usesAccountStock ?? before.usesAccountStock) data.stock = 0;
+    const product = await tx.product.update({ where: { id }, data });
     await writeAudit(tx, {
       ...actor,
       action: "product.update",

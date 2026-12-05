@@ -6,6 +6,8 @@ import { clientIp } from "@/lib/client-ip";
 import { checkoutCartKey } from "@/lib/checkout";
 import { couponErrorMessage, isCouponError, quoteCoupon } from "@/lib/coupons";
 import { prisma } from "@/lib/db";
+import { completeAccountOffer, offerVersion } from "@/lib/offer-terms";
+import { salesMode } from "@/lib/payments";
 import { getSession } from "@/lib/session";
 
 const schema = z.object({
@@ -56,11 +58,13 @@ export async function POST(req: NextRequest) {
   const products = await prisma.product.findMany({
     where: { id: { in: [...merged.keys()] }, active: true },
   });
-  if (products.length !== merged.size) return NextResponse.json({ error: t.shop.productMissing }, { status: 400 });
-  const items = products.map((product) => ({
+  const offers = salesMode() === "LIVE" ? products.filter(completeAccountOffer) : products;
+  if (offers.length !== merged.size) return NextResponse.json({ error: t.shop.productMissing }, { status: 400 });
+  const items = offers.map((product) => ({
     productId: product.id,
     quantity: merged.get(product.id)!,
     unitPriceCents: product.priceCents,
+    offerVersion: offerVersion(product),
   }));
   const subtotalCents = items.reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0);
 

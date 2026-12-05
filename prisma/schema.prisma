@@ -94,9 +94,14 @@ model Product {
   /// Warn when tracked stock is at or below this number. Unlimited stock never warns.
   lowStockThreshold Int    @default(5)
   sortOrder       Int      @default(0)
+  usesAccountStock Boolean @default(false)
+  accessDays      Int?
+  deliveryMinutes Int?
+  supportTerms    String?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   orderItems      OrderItem[]
+  aiAccounts      AiAccount[]
 }
 
 model AiAccount {
@@ -110,12 +115,18 @@ model AiAccount {
   checkStatus    String    @default("UNKNOWN") // UNKNOWN | ACTIVE | BANNED
   checkedAt      DateTime?
   checkSource    String?   // ADMIN | TOOL
+  productId      String?
+  product        Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  orderItemId    String?
+  orderItem      OrderItem? @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
   @@unique([platformKey, accountRefKey])
   @@index([stockStatus, id])
   @@index([platformKey, stockStatus])
+  @@index([productId, stockStatus, orderItemId])
+  @@index([orderItemId])
 }
 
 model Order {
@@ -135,6 +146,7 @@ model Order {
   expiresAt       DateTime?
   paymentMethod   String?  // WECHAT | ALIPAY | MOCK
   paymentProvider String?
+  salesMode       String   @default("DEMO") // DEMO | LIVE
   paidAt          DateTime?
   isRenewal       Boolean  @default(false)
   parentOrderId   String?
@@ -149,6 +161,7 @@ model Order {
   @@index([userId, status, createdAt])
   @@index([status, createdAt])
   @@index([status, expiresAt])
+  @@index([salesMode, createdAt])
 }
 
 model OrderDelivery {
@@ -189,6 +202,11 @@ model OrderItem {
   /// Null marks orders made before reservation tracking was added.
   stockReserved    Boolean?
   isSubscription   Boolean @default(false)
+  usesAccountStock Boolean @default(false)
+  accessDays       Int?
+  deliveryMinutes  Int?
+  supportTerms     String?
+  aiAccounts       AiAccount[]
 }
 
 model Ticket {

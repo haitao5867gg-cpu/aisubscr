@@ -45,6 +45,7 @@ REPO=""
 REF="HEAD"
 FETCH=1
 ROLLBACK=0
+VERIFY_STAGING=0
 
 phase="check"
 release=""
@@ -57,7 +58,7 @@ release_env_backup=""
 
 usage() {
   cat <<'EOF'
-Usage: deploy.sh [--environment production|staging] [--ref <git-ref>] [--repo <path>] [--no-fetch]
+Usage: deploy.sh [--environment production|staging] [--ref <git-ref>] [--repo <path>] [--no-fetch] [--verify-staging]
        deploy.sh [--environment production|staging] --rollback
 
 Build a new release, migrate only when needed, switch the current link,
@@ -109,6 +110,10 @@ while [[ $# -gt 0 ]]; do
       FETCH=0
       shift
       ;;
+    --verify-staging)
+      VERIFY_STAGING=1
+      shift
+      ;;
     --rollback)
       ROLLBACK=1
       shift
@@ -153,6 +158,10 @@ case "$ENVIRONMENT" in
     ;;
   *) die "invalid environment: $ENVIRONMENT" ;;
 esac
+
+if [[ "$VERIFY_STAGING" -eq 1 && ( "$ENVIRONMENT" != "production" || "$ROLLBACK" -eq 1 ) ]]; then
+  die "--verify-staging is for forward production releases"
+fi
 
 if [[ "$ROLLBACK" -eq 1 && "$REF" != "HEAD" ]]; then
   die "--rollback does not take --ref"
@@ -525,6 +534,22 @@ if [[ -L "$CURRENT_LINK" ]]; then
     phase="done"
     exit 0
   fi
+fi
+
+if [[ "$VERIFY_STAGING" -eq 1 ]]; then
+  staging_sha="$(curl -fsS --max-time 8 http://127.0.0.1:3001/api/health | node -e '
+    const body = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+    if (body.ok !== true || body.db !== true || body.environment !== "staging" || !/^[0-9a-f]{40}$/.test(body.commit)) {
+      process.exit(1);
+    }
+    process.stdout.write(body.commit);
+  ')" || die "staging must report a healthy tested release"
+  staging_tree="$(git -C /opt/aisubscr-staging rev-parse --verify "$staging_sha^{tree}")"
+  target_tree="$(git -C "$REPO" rev-parse --verify "$SHA^{tree}")"
+  [[ "$staging_tree" == "$target_tree" ]] || die "the release content differs from staging"
+  script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  python3 "$script_dir/recovery.py" status --environment production
+  echo "deploy.sh: ready from staging $staging_sha for production $SHA"
 fi
 
 phase="build"

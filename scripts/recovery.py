@@ -27,7 +27,8 @@ DATABASES = {"production": "production.db", "staging": "staging.db"}
 PREFIXES = {"production": "aisubscr", "staging": "aisubscr-staging"}
 SHA = re.compile(r"[0-9a-f]{40}")
 REPOSITORY = re.compile(r"[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+")
-SNAPSHOT = re.compile(r"aisubscr-(production|staging)-\d{8}T\d{6}Z-[a-f0-9]{8}\.tar\.gz\.age")
+SNAPSHOT = re.compile(r"aisubscr-(production|staging)-(\d{8}T\d{6}Z)-[a-f0-9]{8}\.tar\.gz\.age")
+PUBLICATION_RECEIPT = "last-published.json"
 AGE_HEADER = b"age-encryption.org/v1\n"
 MAX_RELEASE_ASSET = 2 * 1024**3
 MAX_GIT_ASSET = 100 * 1024**2
@@ -234,11 +235,47 @@ def git_publish_snapshot(archive, repo, checkout):
     print(f"https://github.com/{repo}/blob/{branch}/{relative}")
 
 
+def write_publication_receipt(archive):
+    match = SNAPSHOT.fullmatch(archive.name)
+    if not match:
+        raise RecoveryError("Unknown snapshot filename")
+    timestamp = match.group(2)
+    receipt = archive.parent / PUBLICATION_RECEIPT
+    with file_lock(archive.parent / ".publication.lock", fcntl.LOCK_EX):
+        if receipt.is_symlink():
+            raise RecoveryError("Backup receipt must be a regular file")
+        if receipt.is_file():
+            previous = json.loads(receipt.read_text())
+            if previous.get("snapshot_at", "") > timestamp:
+                return
+        state = {"environment": match.group(1), "archive": archive.name, "snapshot_at": timestamp}
+        with tempfile.TemporaryDirectory(prefix=".receipt-", dir=archive.parent) as directory:
+            pending = Path(directory) / PUBLICATION_RECEIPT
+            pending.write_text(json.dumps(state) + "\n")
+            pending.replace(receipt)
+
+
+def backup_status(output, environment, max_age_hours):
+    receipt = output / PUBLICATION_RECEIPT
+    if not receipt.is_file() or receipt.is_symlink():
+        raise RecoveryError("No successful remote backup publication has been recorded")
+    state = json.loads(receipt.read_text())
+    match = SNAPSHOT.fullmatch(state.get("archive", ""))
+    if not match or match.group(1) != environment or match.group(2) != state.get("snapshot_at"):
+        raise RecoveryError("Backup receipt does not match this environment")
+    captured = datetime.strptime(match.group(2), "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
+    age = (datetime.now(timezone.utc) - captured).total_seconds() / 3600
+    if age < 0 or age > max_age_hours:
+        raise RecoveryError(f"The latest remotely published {environment} snapshot is outside the freshness window")
+    return {**state, "age_hours": round(age, 2)}
+
+
 def publish(archive, repo, checkout):
     if checkout is None:
         upload_snapshot(archive, repo)
     else:
         git_publish_snapshot(archive, repo, checkout)
+    write_publication_receipt(archive)
 
 
 def unpack(source, output):
@@ -318,6 +355,10 @@ def main():
     upload.add_argument("--github-repo", required=True)
     upload.add_argument("--git-checkout", type=Path)
     upload.add_argument("archive", type=Path)
+    status = commands.add_parser("status")
+    shared_args(status)
+    status.add_argument("--output-dir", type=Path)
+    status.add_argument("--max-age-hours", type=int, default=26, choices=range(1, 169), metavar="HOURS")
     restore = commands.add_parser("restore")
     shared_args(restore)
     restore.add_argument("--identity", required=True, type=Path)
@@ -338,6 +379,9 @@ def main():
                 publish(snapshot, args.github_repo, args.git_checkout)
         elif args.command == "upload":
             publish(args.archive, args.github_repo, args.git_checkout)
+        elif args.command == "status":
+            output = args.output_dir or Path("/var/backups/aisubscr") / args.environment
+            print(json.dumps(backup_status(output, args.environment, args.max_age_hours)))
         else:
             restore_snapshot(args.archive, args.identity, args.environment, args.destination)
     except RecoveryError as error:

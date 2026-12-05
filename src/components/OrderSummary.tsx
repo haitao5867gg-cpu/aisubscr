@@ -2,6 +2,8 @@ import { formatRmb } from "@/lib/money";
 import { paymentMethodLabel } from "@/lib/payment-label";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
+import { OfferDetails } from "./OfferDetails";
+import type { OfferTerms } from "@/lib/offer-terms";
 import { StatusBadge } from "./StatusBadge";
 
 export async function OrderSummary({
@@ -13,6 +15,7 @@ export async function OrderSummary({
   couponCode,
   paymentMethod,
   paymentProvider,
+  salesMode,
   isRenewal,
   renewalDay,
   items,
@@ -25,15 +28,17 @@ export async function OrderSummary({
   couponCode?: string | null;
   paymentMethod?: string | null;
   paymentProvider?: string | null;
+  salesMode?: string;
   isRenewal?: boolean;
   renewalDay?: string | null;
-  items: {
+  items: (Partial<OfferTerms> & {
     id: string;
     productName: string;
     quantity: number;
     unitPriceCents: number;
     isSubscription: boolean;
-  }[];
+    usesAccountStock?: boolean;
+  })[];
 }) {
   const zh = getDict(await getLocale());
   return (
@@ -47,12 +52,15 @@ export async function OrderSummary({
         {isRenewal ? ` · ${zh.shop.renewalTag}` : ""}
       </div>
       {items.map((item) => (
-        <div key={item.id} className="money-row">
-          <span>
-            {item.productName} × {item.quantity}
-            {item.isSubscription ? ` · ${zh.shop.renewIncluded}` : ""}
-          </span>
-          <strong>{formatRmb(item.unitPriceCents * item.quantity)}</strong>
+        <div key={item.id}>
+          <div className="money-row">
+            <span>
+              {item.productName} × {item.quantity}
+              {item.isSubscription && !item.usesAccountStock ? ` · ${zh.shop.renewIncluded}` : ""}
+            </span>
+            <strong>{formatRmb(item.unitPriceCents * item.quantity)}</strong>
+          </div>
+          <OfferDetails terms={item} t={zh} />
         </div>
       ))}
       {discountCents > 0 && (
@@ -84,7 +92,7 @@ export async function OrderSummary({
             alipay: zh.payment.alipay,
             mock: zh.payment.mock,
           })}
-          {paymentProvider === "MOCK" && (
+          {(salesMode === "DEMO" || paymentProvider === "MOCK") && (
             <>
               {" "}
               <span className="badge badge-mock">{zh.common.mockPay}</span>

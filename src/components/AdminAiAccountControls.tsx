@@ -1,8 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useDict } from "@/components/LocaleProvider";
+import { useClientReady } from "./useClientReady";
 import type { AiAccountCheckStatus, AiAccountStockStatus } from "@/lib/ai-accounts";
 
 async function saveAccount(path: string, method: "POST" | "PATCH", body: object, fallback: string) {
@@ -17,10 +17,12 @@ async function saveAccount(path: string, method: "POST" | "PATCH", body: object,
   }
 }
 
-export function AdminAiAccountCreate({ platforms }: { platforms: string[] }) {
+type StockProduct = { id: string; name: string };
+
+export function AdminAiAccountCreate({ platforms, products }: { platforms: string[]; products: StockProduct[] }) {
   const t = useDict();
   const messages = t.admin.aiAccounts;
-  const router = useRouter();
+  const ready = useClientReady();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -36,10 +38,11 @@ export function AdminAiAccountCreate({ platforms }: { platforms: string[] }) {
       await saveAccount("/api/admin/ai-accounts", "POST", {
         platform: fields.get("platform"),
         accountRef: fields.get("accountRef"),
+        productId: fields.get("productId") || null,
       }, t.admin.actionFailed);
       form.reset();
       setSaved(true);
-      router.refresh();
+      window.location.reload();
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : t.common.requestFailed);
     } finally {
@@ -48,7 +51,7 @@ export function AdminAiAccountCreate({ platforms }: { platforms: string[] }) {
   }
 
   return (
-    <form className="card filter-bar ai-account-create" onSubmit={submit} aria-label={messages.newAccount}>
+    <form className="card filter-bar ai-account-create" onSubmit={submit} method="post" aria-label={messages.newAccount}>
       <div>
         <label className="label" htmlFor="ai-new-platform">{messages.platform}</label>
         <input id="ai-new-platform" className="input" name="platform" list="ai-platform-options" maxLength={60} required />
@@ -63,7 +66,16 @@ export function AdminAiAccountCreate({ platforms }: { platforms: string[] }) {
           autoComplete="off" maxLength={180} required
         />
       </div>
-      <button type="submit" className="btn btn-primary" disabled={busy}>{messages.newAccount}</button>
+      {products.length > 0 && (
+        <label className="label">
+          {messages.linkedProduct}
+          <select className="input" name="productId">
+            <option value="">{messages.noProduct}</option>
+            {products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
+          </select>
+        </label>
+      )}
+      <button type="submit" className="btn btn-primary" disabled={!ready || busy}>{messages.newAccount}</button>
       {error && <p className="ai-account-feedback" role="alert">{error}</p>}
       {saved && <p className="ai-account-feedback" role="status">{t.common.saved}</p>}
     </form>
@@ -74,18 +86,20 @@ type AccountStatus = {
   id: string;
   stockStatus: AiAccountStockStatus;
   checkStatus: AiAccountCheckStatus;
+  productId: string | null;
+  allocated: boolean;
 };
 
-export function AdminAiAccountActions({ account }: { account: AccountStatus }) {
+export function AdminAiAccountActions({ account, products }: { account: AccountStatus; products: StockProduct[] }) {
   const t = useDict();
   const messages = t.admin.aiAccounts;
-  const router = useRouter();
+  const ready = useClientReady();
   const [draft, setDraft] = useState<AiAccountCheckStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
 
-  async function update(change: { stockStatus: AiAccountStockStatus } | { checkStatus: AiAccountCheckStatus }) {
+  async function update(change: { stockStatus: AiAccountStockStatus } | { checkStatus: AiAccountCheckStatus } | { productId: string | null }) {
     setBusy(true);
     setError("");
     setSaved(false);
@@ -93,7 +107,7 @@ export function AdminAiAccountActions({ account }: { account: AccountStatus }) {
       await saveAccount("/api/admin/ai-accounts/" + account.id, "PATCH", change, t.admin.actionFailed);
       setDraft(null);
       setSaved(true);
-      router.refresh();
+      window.location.reload();
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : t.common.requestFailed);
     } finally {
@@ -116,21 +130,39 @@ export function AdminAiAccountActions({ account }: { account: AccountStatus }) {
           <div>
             <label htmlFor={statusId} className="label">{messages.check}</label>
             <select
-              id={statusId} className="input" disabled={busy} value={draft ?? account.checkStatus}
+              id={statusId} className="input" disabled={!ready || busy} value={draft ?? account.checkStatus}
               onChange={(event) => setDraft(event.target.value as AiAccountCheckStatus)}
             >
               {Object.entries(messages.checkStatus).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
             </select>
           </div>
-          <button type="submit" className="btn btn-secondary" disabled={busy}>{messages.saveCheck}</button>
+          <button type="submit" className="btn btn-secondary" disabled={!ready || busy}>{messages.saveCheck}</button>
         </form>
       )}
-      <button
-        type="button" className="btn btn-secondary" disabled={busy}
-        onClick={() => void update({ stockStatus: inStock ? "SOLD" : "IN_STOCK" })}
-      >
-        {inStock ? messages.markSold : messages.restock}
-      </button>
+      {inStock && !account.allocated && products.length > 0 && (
+        <form className="ai-account-check" method="post" onSubmit={(event) => {
+          event.preventDefault();
+          const value = new FormData(event.currentTarget).get("productId");
+          void update({ productId: typeof value === "string" ? value || null : null });
+        }}>
+          <label className="label">
+            {messages.linkedProduct}
+            <select className="input" name="productId" defaultValue={account.productId ?? ""}>
+              <option value="">{messages.noProduct}</option>
+              {products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
+            </select>
+          </label>
+          <button type="submit" className="btn btn-secondary" disabled={!ready || busy}>{messages.saveProduct}</button>
+        </form>
+      )}
+      {!account.allocated && (
+        <button
+          type="button" className="btn btn-secondary" disabled={!ready || busy}
+          onClick={() => void update({ stockStatus: inStock ? "SOLD" : "IN_STOCK" })}
+        >
+          {inStock ? messages.markSold : messages.restock}
+        </button>
+      )}
       {error && <p className="ai-account-feedback" role="alert">{error}</p>}
       {saved && <p className="ai-account-feedback" role="status">{t.common.saved}</p>}
     </div>
