@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
+import type { Dict } from "@/i18n";
 import { isAllowedImageReference } from "./image-ref";
 
 const imageUrl = z
@@ -7,10 +8,6 @@ const imageUrl = z
   .trim()
   .max(500)
   .refine((value) => value === "" || isAllowedImageReference(value), { message: "image" });
-
-export function imageFieldRejected(error: { issues: { path: PropertyKey[] }[] }) {
-  return error.issues.some((issue) => issue.path[0] === "imageUrl");
-}
 
 const stockCount = z.number().int().min(0).max(1_000_000).nullable();
 
@@ -29,6 +26,26 @@ const fields = {
   lowStockThreshold: z.number().int().min(0).max(1_000_000).optional(),
   sortOrder: z.number().int().min(-10_000).max(10_000).optional(),
 };
+
+export type ProductField = keyof typeof fields;
+export type ProductFieldErrors = Partial<Record<ProductField, string>>;
+
+export function productValidationError(error: z.ZodError, t: Dict) {
+  const { required, invalid } = t.admin.productErrors;
+  const fieldMessages = { ...invalid, imageUrl: t.admin.imageInvalid };
+  const missingText: ProductFieldErrors = { name: required.name, description: required.description };
+  const fieldErrors: ProductFieldErrors = {};
+  for (const issue of error.issues) {
+    const field = issue.path[0];
+    if (typeof field !== "string" || !Object.hasOwn(fieldMessages, field)) continue;
+    const key = field as keyof typeof fieldMessages;
+    fieldErrors[key] ??= issue.code === "too_small" ? missingText[key] ?? fieldMessages[key] : fieldMessages[key];
+  }
+  return {
+    error: fieldErrors.imageUrl ?? t.admin.invalidProduct,
+    fieldErrors,
+  };
+}
 
 export const productCreateSchema = z.object(fields);
 export const productPatchSchema = z

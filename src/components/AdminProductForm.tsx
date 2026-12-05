@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useDict } from "@/components/LocaleProvider";
+import type { ProductField, ProductFieldErrors } from "@/lib/product-input";
 import { uploadAdminImage } from "@/lib/upload-client";
 
 type ProductSeed = {
@@ -42,11 +43,57 @@ export function AdminProductForm({ product }: { product?: ProductSeed }) {
   const [isSubscription, setIsSubscription] = useState(product?.isSubscription ?? false);
   const [active, setActive] = useState(product?.active ?? true);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<ProductFieldErrors>({});
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
   function field(id: string) {
     return `${prefix}-${id}`;
+  }
+
+  function fieldAttributes(key: ProductField, id = field(key)) {
+    return {
+      id,
+      name: key,
+      "aria-invalid": fieldErrors[key] ? true : undefined,
+      "aria-describedby": fieldErrors[key] ? field(`${key}-error`) : undefined,
+    };
+  }
+
+  function fieldMessage(key: ProductField) {
+    const message = fieldErrors[key];
+    return message ? <p id={field(`${key}-error`)} className="field-error">{message}</p> : null;
+  }
+
+  function clearFieldError(key: ProductField) {
+    setFieldErrors((current) => {
+      if (!current[key]) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  }
+
+  function onFieldChange(key: ProductField, update: (value: string) => void) {
+    return (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      update(event.currentTarget.value);
+      clearFieldError(key);
+    };
+  }
+
+  function showFieldErrors(form: HTMLFormElement, errors: ProductFieldErrors) {
+    setFieldErrors(errors);
+    const first = Array.from(form.elements).find((control) =>
+      (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement)
+      && !control.disabled && Object.hasOwn(errors, control.name));
+    if (first instanceof HTMLElement) {
+      // Let React associate the inline error before moving focus.
+      requestAnimationFrame(() => {
+        if (!first.isConnected) return;
+        first.focus({ preventScroll: true });
+        first.scrollIntoView({ block: "center", inline: "nearest" });
+      });
+    }
   }
 
   return (
@@ -56,48 +103,34 @@ export function AdminProductForm({ product }: { product?: ProductSeed }) {
       noValidate
       onSubmit={async (event) => {
         event.preventDefault();
+        if (busy) return;
+        const form = event.currentTarget;
         setError("");
+        setFieldErrors({});
         setMessage("");
+        const { required, invalid } = zh.admin.productErrors;
+        const errors: ProductFieldErrors = {};
+        if (!name.trim()) errors.name = required.name;
+        if (!description.trim()) errors.description = required.description;
         const price = Number(priceYuan);
-        if (!name.trim() || !description.trim()) {
-          setError(zh.common.fieldRequired);
-          return;
-        }
-        if (!Number.isFinite(price) || price <= 0) {
-          setError(zh.shop.priceInvalid);
-          return;
-        }
-        const image = imageUrl.trim();
-        const sitePath = image.startsWith("/") && !image.startsWith("//") && !image.includes("..") && !image.includes("\\");
-        let remote = false;
-        if (image && !sitePath) {
-          try {
-            const url = new URL(image);
-            remote = (url.protocol === "https:" || url.protocol === "http:") && !url.username;
-          } catch {
-            remote = false;
-          }
-        }
-        if (image && !sitePath && !remote) {
-          setError(zh.admin.imageInvalid);
-          return;
-        }
+        if (!priceYuan.trim()) errors.priceCents = required.priceCents;
+        else if (!Number.isFinite(price) || price <= 0) errors.priceCents = invalid.priceCents;
         const sort = Number(sortOrder);
-        if (!Number.isInteger(sort)) {
-          setError(zh.admin.invalidProduct);
-          return;
-        }
-        let stockValue: number | null = null;
-        if (stock.trim() !== "") {
-          stockValue = Number(stock);
-          if (!Number.isInteger(stockValue) || stockValue < 0) {
-            setError(zh.admin.invalidProduct);
-            return;
-          }
+        if (!Number.isInteger(sort)) errors.sortOrder = invalid.sortOrder;
+        const stockValue = stock.trim() ? Number(stock) : null;
+        if (!usesAccountStock && stockValue !== null && (!Number.isInteger(stockValue) || stockValue < 0)) {
+          errors.stock = invalid.stock;
         }
         const thresholdValue = Number(lowStockThreshold);
         if (!Number.isInteger(thresholdValue) || thresholdValue < 0) {
-          setError(zh.admin.invalidProduct);
+          errors.lowStockThreshold = invalid.lowStockThreshold;
+        }
+        for (const key of ["accessDays", "deliveryMinutes"] as const) {
+          const input = form.elements.namedItem(key);
+          if (input instanceof HTMLInputElement && input.validity.badInput) errors[key] = invalid[key];
+        }
+        if (Object.keys(errors).length) {
+          showFieldErrors(form, errors);
           return;
         }
         setBusy(true);
@@ -112,7 +145,7 @@ export function AdminProductForm({ product }: { product?: ProductSeed }) {
             deliveryMinutes: deliveryMinutes.trim() ? Number(deliveryMinutes) : null,
             supportTerms: supportTerms.trim() || null,
             active,
-            imageUrl: image,
+            imageUrl: imageUrl.trim(),
             ...(usesAccountStock
               ? {}
               : !product
@@ -130,6 +163,10 @@ export function AdminProductForm({ product }: { product?: ProductSeed }) {
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) {
+            if (res.status === 400 && data.fieldErrors && Object.keys(data.fieldErrors).length) {
+              showFieldErrors(form, data.fieldErrors);
+              return;
+            }
             if (res.status === 409 && data.code === "STOCK_CHANGED") {
               setStockEdit(null);
               router.refresh();
@@ -163,32 +200,37 @@ export function AdminProductForm({ product }: { product?: ProductSeed }) {
       <h2 style={{ margin: 0, fontSize: "1.05rem" }}>{product ? zh.admin.edit : zh.admin.newProduct}</h2>
       <div>
         <label className="label" htmlFor={field("name")}>{zh.admin.name}</label>
-        <input id={field("name")} className="input" required value={name} onChange={(event) => setName(event.target.value)} />
+        <input {...fieldAttributes("name")} className="input" required value={name} onChange={onFieldChange("name", setName)} />
+        {fieldMessage("name")}
       </div>
       <div>
         <label className="label" htmlFor={field("description")}>{zh.admin.description}</label>
-        <textarea id={field("description")} className="textarea" required value={description} onChange={(event) => setDescription(event.target.value)} />
+        <textarea {...fieldAttributes("description")} className="textarea" required value={description} onChange={onFieldChange("description", setDescription)} />
+        {fieldMessage("description")}
       </div>
       <div className="filter-bar" style={{ padding: 0 }}>
         <div>
           <label className="label" htmlFor={field("price")}>{zh.admin.priceYuan}</label>
-          <input id={field("price")} className="input" inputMode="decimal" required value={priceYuan} onChange={(event) => setPriceYuan(event.target.value)} />
+          <input {...fieldAttributes("priceCents", field("price"))} className="input" inputMode="decimal" required value={priceYuan} onChange={onFieldChange("priceCents", setPriceYuan)} />
+          {fieldMessage("priceCents")}
         </div>
         <div>
           <label className="label" htmlFor={field("stock")}>{zh.admin.stock}</label>
-          <input id={field("stock")} className="input" inputMode="numeric" value={stock} disabled={usesAccountStock} placeholder={zh.admin.stockHint} onChange={(event) => {
-            const value = event.target.value;
+          <input {...fieldAttributes("stock")} className="input" inputMode="numeric" value={stock} disabled={usesAccountStock} placeholder={zh.admin.stockHint} onChange={onFieldChange("stock", (value) => {
             setStockEdit((previous) => ({ value, expected: previous ? previous.expected : savedStock }));
-          }} />
+          })} />
+          {fieldMessage("stock")}
         </div>
         <div>
           <label className="label" htmlFor={field("threshold")}>{zh.admin.lowStockThreshold}</label>
-          <input id={field("threshold")} className="input" inputMode="numeric" required value={lowStockThreshold} onChange={(event) => setLowStockThreshold(event.target.value)} />
+          <input {...fieldAttributes("lowStockThreshold", field("threshold"))} className="input" inputMode="numeric" required value={lowStockThreshold} onChange={onFieldChange("lowStockThreshold", setLowStockThreshold)} />
+          {fieldMessage("lowStockThreshold")}
           <p className="muted" style={{ margin: "0.35rem 0 0" }}>{zh.admin.lowStockThresholdHint}</p>
         </div>
         <div>
           <label className="label" htmlFor={field("sort")}>{zh.admin.sortOrder}</label>
-          <input id={field("sort")} className="input" inputMode="numeric" required value={sortOrder} onChange={(event) => setSortOrder(event.target.value)} />
+          <input {...fieldAttributes("sortOrder", field("sort"))} className="input" inputMode="numeric" required value={sortOrder} onChange={onFieldChange("sortOrder", setSortOrder)} />
+          {fieldMessage("sortOrder")}
         </div>
       </div>
       <div>
@@ -209,7 +251,10 @@ export function AdminProductForm({ product }: { product?: ProductSeed }) {
             setError("");
             setBusy(true);
             void uploadAdminImage(file, "product")
-              .then((url) => setImageUrl(url))
+              .then((url) => {
+                setImageUrl(url);
+                clearFieldError("imageUrl");
+              })
               .catch((uploadError: unknown) => {
                 setError(uploadError instanceof Error && uploadError.message ? uploadError.message : zh.admin.uploadFailed);
               })
@@ -217,7 +262,8 @@ export function AdminProductForm({ product }: { product?: ProductSeed }) {
           }}
         />
         <label className="label" htmlFor={field("image")} style={{ marginTop: "0.75rem" }}>{zh.admin.image}</label>
-        <input id={field("image")} className="input" value={imageUrl} placeholder="/uploads/products/example.webp" onChange={(event) => setImageUrl(event.target.value)} />
+        <input {...fieldAttributes("imageUrl", field("image"))} className="input" value={imageUrl} placeholder="/uploads/products/example.webp" onChange={onFieldChange("imageUrl", setImageUrl)} />
+        {fieldMessage("imageUrl")}
         <p className="muted" style={{ margin: "0.35rem 0 0", fontSize: "0.85rem" }}>{zh.admin.imageHint}</p>
         {imageUrl && (imageUrl.startsWith("/") || imageUrl.startsWith("https://") || imageUrl.startsWith("http://")) && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -225,25 +271,31 @@ export function AdminProductForm({ product }: { product?: ProductSeed }) {
         )}
       </div>
       <label className="row">
-        <input type="checkbox" checked={usesAccountStock} onChange={(event) => setUsesAccountStock(event.target.checked)} />
+        <input type="checkbox" checked={usesAccountStock} onChange={(event) => {
+          setUsesAccountStock(event.target.checked);
+          if (event.target.checked) clearFieldError("stock");
+        }} />
         {zh.admin.accountStock}
       </label>
       <fieldset className="card offer-editor">
         <legend>{zh.offer.title}</legend>
         <div className="filter-bar">
-          <label className="label">
-            {zh.admin.accessDays}
-            <input className="input" type="number" min={1} max={3660} value={accessDays} onChange={(event) => setAccessDays(event.target.value)} />
-          </label>
-          <label className="label">
-            {zh.admin.deliveryMinutes}
-            <input className="input" type="number" min={1} max={129600} value={deliveryMinutes} onChange={(event) => setDeliveryMinutes(event.target.value)} />
-          </label>
+          <div>
+            <label className="label" htmlFor={field("accessDays")}>{zh.admin.accessDays}</label>
+            <input {...fieldAttributes("accessDays")} className="input" type="number" min={1} max={3660} value={accessDays} onChange={onFieldChange("accessDays", setAccessDays)} />
+            {fieldMessage("accessDays")}
+          </div>
+          <div>
+            <label className="label" htmlFor={field("deliveryMinutes")}>{zh.admin.deliveryMinutes}</label>
+            <input {...fieldAttributes("deliveryMinutes")} className="input" type="number" min={1} max={129600} value={deliveryMinutes} onChange={onFieldChange("deliveryMinutes", setDeliveryMinutes)} />
+            {fieldMessage("deliveryMinutes")}
+          </div>
         </div>
-        <label className="label">
-          {zh.admin.supportTerms}
-          <textarea className="textarea" value={supportTerms} maxLength={1500} onChange={(event) => setSupportTerms(event.target.value)} />
-        </label>
+        <div>
+          <label className="label" htmlFor={field("supportTerms")}>{zh.admin.supportTerms}</label>
+          <textarea {...fieldAttributes("supportTerms")} className="textarea" value={supportTerms} maxLength={1500} onChange={onFieldChange("supportTerms", setSupportTerms)} />
+          {fieldMessage("supportTerms")}
+        </div>
       </fieldset>
       <label className="row">
         <input type="checkbox" checked={isSubscription} onChange={(event) => setIsSubscription(event.target.checked)} />
@@ -267,6 +319,7 @@ export function AdminProductForm({ product }: { product?: ProductSeed }) {
             onClick={async () => {
               setBusy(true);
               setError("");
+              setFieldErrors({});
               setMessage("");
               try {
                 const res = await fetch(`/api/admin/products/${product.id}`, { method: "DELETE" });

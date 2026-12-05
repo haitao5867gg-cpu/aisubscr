@@ -6,17 +6,53 @@ test.beforeEach(async ({ page }, info) => {
   octet += 1;
   const host = (Date.now() + octet * 11 + info.retry * 40) % 200 + 20;
   await page.setExtraHTTPHeaders({ "x-real-ip": `192.0.2.${host}` });
-});
-
-test("an admin creates, edits, unlists, and deletes a product", async ({ page }) => {
-  test.setTimeout(60_000);
-  const name = `冒烟商品 ${Date.now()}`;
   await page.goto("/login?next=/admin/products");
   await page.getByLabel("邮箱").fill("e2e-admin@example.com");
   await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/admin/products");
+});
 
+test("product validation names the affected fields and moves focus to the first error", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const form = page.locator("form").filter({ has: page.locator("#new-name") });
+  const save = form.getByRole("button", { name: "保存" });
+  const name = form.getByLabel("名称", { exact: true });
+  const description = form.getByLabel("描述", { exact: true });
+  const days = form.getByLabel("使用天数");
+  const productName = `商品表单验证 ${Date.now()}`;
+
+  await save.click();
+  await expect(name).toBeFocused();
+  await expect(name).toBeInViewport();
+  await expect(name).toHaveAccessibleDescription("请填写商品名称。");
+  await expect(description).toHaveAccessibleDescription("请填写商品描述。");
+  await expect(name).toHaveAttribute("aria-invalid", "true");
+
+  await name.fill(productName);
+  await expect(name).not.toHaveAttribute("aria-invalid", "true");
+  await save.click();
+  await expect(description).toBeFocused();
+  await description.fill("用于验证字段提示与正常保存。");
+
+  await days.fill("0");
+  const [response] = await Promise.all([
+    page.waitForResponse((result) => result.url().endsWith("/api/admin/products") && result.request().method() === "POST"),
+    save.click(),
+  ]);
+  expect(response.status()).toBe(400);
+  await expect(days).toBeFocused();
+  await expect(days).toHaveAccessibleDescription("使用天数请输入 1 到 3,660 之间的整数，或留空。");
+  await expect(name).toHaveValue(productName);
+
+  await days.fill("30");
+  await save.click();
+  await expect(page.locator("details").filter({ hasText: productName })).toHaveCount(1);
+});
+
+test("an admin creates, edits, unlists, and deletes a product", async ({ page }) => {
+  test.setTimeout(60_000);
+  const name = `冒烟商品 ${Date.now()}`;
   await page.locator("#new-name").fill(name);
   await page.locator("#new-description").fill("质量回归用的商品，不含账号交付。");
   await page.locator("#new-price").fill("12.50");
