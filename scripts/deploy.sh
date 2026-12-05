@@ -56,6 +56,7 @@ switched=0
 commit_written=0
 previous_target=""
 release_env_backup=""
+build_home=""
 
 usage() {
   cat <<'EOF'
@@ -303,6 +304,9 @@ rollback() {
 on_exit() {
   local code=$?
   trap - EXIT
+  if [[ -n "$build_home" ]]; then
+    rm -rf -- "$build_home" || true
+  fi
   if [[ "$code" -eq 0 ]]; then
     [[ -n "$release_env_backup" && -f "$release_env_backup" ]] && rm -f -- "$release_env_backup"
     exit 0
@@ -563,7 +567,7 @@ link_shared
 
 run_release() {
   if [[ "$EUID" -eq 0 ]]; then
-    runuser -u "$SERVICE_USER" -- "$@"
+    runuser -u "$SERVICE_USER" -- env HOME="$build_home" XDG_CACHE_HOME="$build_home/.cache" "$@"
   else
     "$@"
   fi
@@ -571,6 +575,10 @@ run_release() {
 
 cd "$release" || die "cannot enter $release"
 own_release "$release" || die "could not chown $release to $SERVICE_USER"
+if [[ "$EUID" -eq 0 ]]; then
+  build_home="$(mktemp -d /tmp/aisubscr-build.XXXXXXXX)"
+  "${CHOWN[@]}" -- "${SERVICE_USER}:" "$build_home"
+fi
 export DATABASE_URL="file:$DB_FILE"
 if [[ "$ENVIRONMENT" == "staging" ]]; then
   export AISUBSCR_ENV=staging
