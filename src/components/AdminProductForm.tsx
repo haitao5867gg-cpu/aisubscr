@@ -25,7 +25,9 @@ export function AdminProductForm({ product }: { product?: ProductSeed }) {
   const [name, setName] = useState(product?.name ?? "");
   const [description, setDescription] = useState(product?.description ?? "");
   const [priceYuan, setPriceYuan] = useState(product ? (product.priceCents / 100).toFixed(2) : "9.90");
-  const [stock, setStock] = useState(product?.stock === null || product?.stock === undefined ? "" : String(product.stock));
+  const [stockEdit, setStockEdit] = useState<{ value: string; expected: number | null } | null>(null);
+  const savedStock = product?.stock ?? null;
+  const stock = stockEdit?.value ?? (savedStock === null ? "" : String(savedStock));
   const [lowStockThreshold, setLowStockThreshold] = useState(String(product?.lowStockThreshold ?? 5));
   const [sortOrder, setSortOrder] = useState(String(product?.sortOrder ?? 0));
   const [imageUrl, setImageUrl] = useState(product?.imageUrl ?? "");
@@ -99,7 +101,11 @@ export function AdminProductForm({ product }: { product?: ProductSeed }) {
             isSubscription,
             active,
             imageUrl: image,
-            stock: stockValue,
+            ...(!product
+              ? { stock: stockValue }
+              : stockEdit && stockValue !== stockEdit.expected
+                ? { stock: stockValue, expectedStock: stockEdit.expected }
+                : {}),
             lowStockThreshold: thresholdValue,
             sortOrder: sort,
           };
@@ -110,14 +116,18 @@ export function AdminProductForm({ product }: { product?: ProductSeed }) {
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok) {
+            if (res.status === 409 && data.code === "STOCK_CHANGED") {
+              setStockEdit(null);
+              router.refresh();
+            }
             setError(typeof data.error === "string" && data.error ? data.error : zh.admin.actionFailed);
             return;
           }
+          setStockEdit(null);
           if (!product) {
             setName("");
             setDescription("");
             setImageUrl("");
-            setStock("");
             setLowStockThreshold("5");
             setSortOrder("0");
             setIsSubscription(false);
@@ -148,7 +158,10 @@ export function AdminProductForm({ product }: { product?: ProductSeed }) {
         </div>
         <div>
           <label className="label" htmlFor={field("stock")}>{zh.admin.stock}</label>
-          <input id={field("stock")} className="input" inputMode="numeric" value={stock} placeholder={zh.admin.stockHint} onChange={(event) => setStock(event.target.value)} />
+          <input id={field("stock")} className="input" inputMode="numeric" value={stock} placeholder={zh.admin.stockHint} onChange={(event) => {
+            const value = event.target.value;
+            setStockEdit((previous) => ({ value, expected: previous ? previous.expected : savedStock }));
+          }} />
         </div>
         <div>
           <label className="label" htmlFor={field("threshold")}>{zh.admin.lowStockThreshold}</label>

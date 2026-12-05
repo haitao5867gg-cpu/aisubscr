@@ -12,6 +12,8 @@ export function imageFieldRejected(error: { issues: { path: PropertyKey[] }[] })
   return error.issues.some((issue) => issue.path[0] === "imageUrl");
 }
 
+const stockCount = z.number().int().min(0).max(1_000_000).nullable();
+
 const fields = {
   name: z.string().trim().min(1).max(80),
   description: z.string().trim().min(1).max(4000),
@@ -19,15 +21,18 @@ const fields = {
   isSubscription: z.boolean().optional(),
   active: z.boolean().optional(),
   imageUrl: imageUrl.nullable().optional(),
-  stock: z.number().int().min(0).max(1_000_000).nullable().optional(),
+  stock: stockCount.optional(),
   lowStockThreshold: z.number().int().min(0).max(1_000_000).optional(),
   sortOrder: z.number().int().min(-10_000).max(10_000).optional(),
 };
 
 export const productCreateSchema = z.object(fields);
-export const productPatchSchema = z.object(fields).partial().refine((value) => Object.keys(value).length > 0, {
-  message: "empty",
-});
+export const productPatchSchema = z
+  .object(fields)
+  .partial()
+  .extend({ expectedStock: stockCount.optional() })
+  .refine(({ expectedStock, stock }) => expectedStock === undefined || stock !== undefined)
+  .refine((value) => Object.keys(value).some((key) => key !== "expectedStock"), { message: "empty" });
 
 export type ProductCreateInput = z.infer<typeof productCreateSchema>;
 export type ProductPatchInput = z.infer<typeof productPatchSchema>;

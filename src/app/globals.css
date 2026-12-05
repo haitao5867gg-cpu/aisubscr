@@ -1029,3 +1029,12 @@ h1, h2, h3, h4 { line-height: 1.3; font-weight: 700; color: var(--text); }
 .ticket-upload-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; padding-block: .3rem; }
 .ticket-upload-list a { min-width: 0; overflow-wrap: anywhere; }
 .ticket-upload-error { margin-top: .65rem; }
+
+.environment-banner {
+  padding: 0.4rem 1rem;
+  background: #fdf0d0;
+  color: #49350f;
+  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+}

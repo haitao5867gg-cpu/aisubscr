@@ -1,3 +1,4 @@
+import { isStaging } from "../site";
 import { alipayProvider } from "./alipay";
 import { mockPaymentProvider } from "./mock";
 import type { PaymentMethod, PaymentProvider, ProviderName } from "./types";
@@ -15,6 +16,7 @@ const byName: Record<ProviderName, PaymentProvider> = {
  * Even then, the skeleton createPayment refuses to invent a charge.
  */
 export function getPaymentProvider(method: PaymentMethod): PaymentProvider {
+  if (isStaging()) return mockPaymentProvider;
   const selected = (process.env.PAYMENT_PROVIDER || "mock").trim().toLowerCase();
   if (selected === "wechat" && method === "WECHAT" && wechatPayProvider.isConfigured()) return wechatPayProvider;
   if (selected === "alipay" && method === "ALIPAY" && alipayProvider.isConfigured()) return alipayProvider;
@@ -28,6 +30,7 @@ export function checkoutMethods(): PaymentMethod[] {
 
 export function getProviderByName(name: string): PaymentProvider | null {
   const key = name.trim().toUpperCase();
+  if (isStaging() && key !== "MOCK") return null;
   if (key === "MOCK" || key === "WECHAT" || key === "ALIPAY") return byName[key];
   return null;
 }

@@ -40,6 +40,7 @@ RELEASE_ENV="${RELEASE_ENV:-$SHARED_DIR/release.env}"
 PREVIOUS_FILE="${PREVIOUS_FILE:-$SHARED_DIR/previous-release}"
 KEEP_RELEASES="${KEEP_RELEASES:-5}"
 
+ENVIRONMENT="production"
 REPO=""
 REF="HEAD"
 FETCH=1
@@ -56,11 +57,12 @@ release_env_backup=""
 
 usage() {
   cat <<'EOF'
-Usage: deploy.sh [--ref <git-ref>] [--repo <path>] [--no-fetch]
-       deploy.sh --rollback
+Usage: deploy.sh [--environment production|staging] [--ref <git-ref>] [--repo <path>] [--no-fetch]
+       deploy.sh [--environment production|staging] --rollback
 
-Build a new release, migrate only when needed, switch /opt/aisubscr-current,
-and roll back if /api/health does not report the new commit.
+Build a new release, migrate only when needed, switch the current link,
+and roll back if /api/health does not report the expected release.
+Production is the default. Staging uses a separate service and data paths.
 
 --rollback switches to the previous release and health-checks it. A failed
 health check restores the release that was current. It does not build, migrate,
@@ -88,6 +90,11 @@ fi
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --environment)
+      [[ $# -ge 2 ]] || die "--environment needs production or staging"
+      ENVIRONMENT="$2"
+      shift 2
+      ;;
     --ref)
       [[ $# -ge 2 ]] || die "--ref needs a commit or branch"
       REF="$2"
@@ -115,6 +122,37 @@ while [[ $# -gt 0 ]]; do
       ;;
   esac
 done
+
+case "$ENVIRONMENT" in
+  production) ;;
+  staging)
+    RELEASES_DIR="/opt/aisubscr-staging-releases"
+    CURRENT_LINK="/opt/aisubscr-staging-current"
+    SHARED_DIR="/opt/aisubscr-staging-shared"
+    SERVICE="aisubscr-staging.service"
+    SERVICE_USER="aisubscr-staging"
+    HEALTH_URL="http://127.0.0.1:3001/api/health"
+    ENV_FILE="$SHARED_DIR/.env"
+    DB_FILE="$SHARED_DIR/staging.db"
+    UPLOADS_DIR="$SHARED_DIR/uploads"
+    RELEASE_ENV="$SHARED_DIR/release.env"
+    PREVIOUS_FILE="$SHARED_DIR/previous-release"
+    REPO="${REPO:-/opt/aisubscr-staging}"
+
+    # Reject aliases to production paths, including data paths left over from a failed setup.
+    for staging_path in "$SHARED_DIR" "$RELEASES_DIR" "$ENV_FILE" "$DB_FILE" "$UPLOADS_DIR" "$RELEASE_ENV" "$PREVIOUS_FILE"; do
+      [[ ! -L "$staging_path" ]] || die "staging path is a symlink: $staging_path"
+    done
+    if [[ -L "$CURRENT_LINK" ]]; then
+      staging_current="$(readlink -f -- "$CURRENT_LINK" || true)"
+      [[ "$staging_current" == "$RELEASES_DIR/"* ]] || die "staging current link is outside staging releases"
+    fi
+    [[ "$(readlink -f -- "$REPO" || true)" != /opt/aisubscr ]] || die "staging requires a separate checkout"
+    readonly ENVIRONMENT RELEASES_DIR CURRENT_LINK SHARED_DIR SERVICE SERVICE_USER HEALTH_URL
+    readonly ENV_FILE DB_FILE UPLOADS_DIR RELEASE_ENV PREVIOUS_FILE
+    ;;
+  *) die "invalid environment: $ENVIRONMENT" ;;
+esac
 
 if [[ "$ROLLBACK" -eq 1 && "$REF" != "HEAD" ]]; then
   die "--rollback does not take --ref"
@@ -319,7 +357,18 @@ link_shared() {
 }
 
 health_matches() {
-  HEALTH_EXPECT="$1" HEALTH_BODY="$2" node -e 'const expected=process.env.HEALTH_EXPECT||""; const body=process.env.HEALTH_BODY||""; let data; try { data=JSON.parse(body);} catch { process.exit(1);} if (data && data.ok===true && data.db===true && String(data.commit||"").toLowerCase()===expected.toLowerCase()) process.exit(0); process.exit(1);'
+  HEALTH_EXPECT="$1" HEALTH_BODY="$2" HEALTH_ENVIRONMENT="$ENVIRONMENT" node -e '
+    try {
+      const health = JSON.parse(process.env.HEALTH_BODY);
+      const commit = String(health.commit || "").toLowerCase();
+      const expected = process.env.HEALTH_EXPECT.toLowerCase();
+      const environment = health.environment || "production";
+      process.exit(health.ok === true && health.db === true &&
+        commit === expected && environment === process.env.HEALTH_ENVIRONMENT ? 0 : 1);
+    } catch {
+      process.exit(1);
+    }
+  '
 }
 
 wait_healthy() {
@@ -489,12 +538,34 @@ release_created=1
 git -C "$REPO" archive --format=tar "$SHA" | tar -x -C "$release"
 link_shared
 
-cd "$release" || die "cannot enter $release"
-env -u NODE_ENV npm ci --no-audit --no-fund
-env NODE_ENV=production GIT_COMMIT="$SHA" npm run build
+run_release() {
+  if [[ "$ENVIRONMENT" == "staging" && "$EUID" -eq 0 ]]; then
+    runuser -u "$SERVICE_USER" -- "$@"
+  else
+    "$@"
+  fi
+}
 
-load_env_file "$ENV_FILE"
-status_output="$(npx prisma migrate status 2>&1)" && status_code=0 || status_code=$?
+cd "$release" || die "cannot enter $release"
+if [[ "$ENVIRONMENT" == "staging" ]]; then
+  own_release "$release" || die "could not chown $release to $SERVICE_USER"
+  load_env_file "$ENV_FILE"
+  export AISUBSCR_ENV=staging DATABASE_URL="file:$DB_FILE"
+  export UPLOADS_DIR
+  export NEXT_PUBLIC_SITE_URL=https://staging.aisubscr.com
+  export PAYMENT_PROVIDER=mock MAIL_PROVIDER=console R2_PUBLIC_BASE_URL=""
+fi
+
+run_release env -u NODE_ENV npm ci --no-audit --no-fund
+if [[ "$ENVIRONMENT" == "staging" && ! -L "$CURRENT_LINK" && ! -s "$DB_FILE" ]]; then
+  run_release npx prisma migrate deploy
+fi
+run_release env NODE_ENV=production GIT_COMMIT="$SHA" npm run build
+
+if [[ "$ENVIRONMENT" == "production" ]]; then
+  load_env_file "$ENV_FILE"
+fi
+status_output="$(run_release npx prisma migrate status 2>&1)" && status_code=0 || status_code=$?
 if [[ "$status_code" -eq 0 ]]; then
   pending=0
 elif [[ "$status_output" == *"not yet been applied"* ]]; then
@@ -508,7 +579,7 @@ if [[ "$pending" -eq 1 ]]; then
   phase="stopped"
   service_stopped=1
   "${SYSTEMCTL[@]}" stop "$SERVICE"
-  npx prisma migrate deploy
+  run_release npx prisma migrate deploy
 fi
 
 save_release_env

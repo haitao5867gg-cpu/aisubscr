@@ -26,23 +26,33 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       { status: 400 },
     );
   }
-  const before = await prisma.product.findUnique({ where: { id } });
-  if (!before) return NextResponse.json({ error: t.shop.productMissing }, { status: 404 });
+  const input = parsed.data;
   const actor = actorFrom(session);
-  const product = await prisma.$transaction(async (tx) => {
-    const updated = await tx.product.update({ where: { id }, data: productPatchData(parsed.data) });
+  const result = await prisma.$transaction(async (tx) => {
+    const before = await tx.product.findUnique({ where: { id } });
+    if (!before) return { kind: "missing" } as const;
+    if (input.expectedStock !== undefined && before.stock !== input.expectedStock) {
+      return { kind: "stock-changed" } as const;
+    }
+    const product = await tx.product.update({ where: { id }, data: productPatchData(input) });
     await writeAudit(tx, {
       ...actor,
       action: "product.update",
       targetType: "product",
       targetId: id,
       before: productSnapshot(before),
-      after: productSnapshot(updated),
+      after: productSnapshot(product),
     });
-    return updated;
+    return { kind: "updated", product } as const;
   });
+  if (result.kind === "missing") {
+    return NextResponse.json({ error: t.shop.productMissing }, { status: 404 });
+  }
+  if (result.kind === "stock-changed") {
+    return NextResponse.json({ code: "STOCK_CHANGED", error: t.admin.stockChanged }, { status: 409 });
+  }
   refreshPublic("catalog");
-  return NextResponse.json({ product });
+  return NextResponse.json({ product: result.product });
 }
 
 export async function DELETE(_: Request, { params }: { params: Promise<{ id: string }> }) {

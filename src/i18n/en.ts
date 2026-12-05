@@ -571,6 +571,7 @@ export const en: Dict = {
     markCancel: "Cancel order",
     stock: "Stock",
     stockHint: "Leave empty for unlimited. 0 means it cannot be bought.",
+    stockChanged: "Stock has changed. Review the available quantity and submit again.",
     lowStock: "Low stock",
     lowStockLead: "Listed when tracked stock is at or below that product's threshold. Unlimited stock is not listed.",
     lowStockNone: "No products are low on stock.",

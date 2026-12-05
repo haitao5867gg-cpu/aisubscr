@@ -34,6 +34,17 @@ it("reports db, version, and commit and hides secrets", async () => {
   }
 });
 
+it("identifies the staging deployment", async () => {
+  const previous = process.env.AISUBSCR_ENV;
+  process.env.AISUBSCR_ENV = "staging";
+  try {
+    const body = await (await GET(healthRequest())).json();
+    expect(body).toMatchObject({ ok: true, db: true, environment: "staging" });
+  } finally {
+    restore("AISUBSCR_ENV", previous);
+  }
+});
+
 it("rejects a commit value that is not a git sha", async () => {
   const previous = process.env.GIT_COMMIT;
   process.env.GIT_COMMIT = "not a sha";

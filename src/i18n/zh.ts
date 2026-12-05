@@ -569,6 +569,7 @@ export const zh = {
     markCancel: "取消订单",
     stock: "库存",
     stockHint: "留空表示不限库存，0 表示暂时不可购买",
+    stockChanged: "库存已更新。请查看最新剩余数量后重新提交。",
     lowStock: "低库存",
     lowStockLead: "库存数量小于或等于该商品阈值时列在这里。不跟踪库存的商品不会出现。",
     lowStockNone: "目前没有低库存商品。",

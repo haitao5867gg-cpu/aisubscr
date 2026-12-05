@@ -30,10 +30,10 @@ export function orderExpiresAt(minutes: number, now = new Date()) {
 export async function releaseStock(tx: Prisma.TransactionClient, orderId: string) {
   const items = await tx.orderItem.findMany({
     where: { orderId },
-    select: { productId: true, quantity: true, product: { select: { stock: true } } },
+    select: { productId: true, quantity: true, stockReserved: true, product: { select: { stock: true } } },
   });
   for (const item of items) {
-    if (item.product.stock === null) continue;
+    if (item.stockReserved === false || item.product.stock === null) continue;
     await tx.product.update({
       where: { id: item.productId },
       data: { stock: { increment: item.quantity } },

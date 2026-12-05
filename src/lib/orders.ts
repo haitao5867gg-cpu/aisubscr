@@ -52,6 +52,7 @@ export async function createOrderFromItems(
         productName: product.name,
         unitPriceCents: product.priceCents,
         quantity,
+        stockReserved: product.stock !== null,
         isSubscription: product.isSubscription,
       };
     });
@@ -61,10 +62,9 @@ export async function createOrderFromItems(
     }
 
     for (const item of orderItems) {
-      const product = productMap.get(item.productId)!;
-      if (product.stock === null) continue;
+      if (!item.stockReserved) continue;
       const updated = await tx.product.updateMany({
-        where: { id: product.id, active: true, stock: { gte: item.quantity } },
+        where: { id: item.productId, active: true, stock: { gte: item.quantity } },
         data: { stock: { decrement: item.quantity } },
       });
       if (updated.count !== 1) throw new Error("OUT_OF_STOCK");

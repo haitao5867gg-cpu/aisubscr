@@ -167,6 +167,8 @@ model OrderItem {
   productName      String
   unitPriceCents   Int
   quantity         Int     @default(1)
+  /// Null marks orders made before reservation tracking was added.
+  stockReserved    Boolean?
   isSubscription   Boolean @default(false)
 }
 

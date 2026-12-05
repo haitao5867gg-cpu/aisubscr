@@ -3,6 +3,7 @@ import path from "path";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { logApiError, requestIdFrom } from "@/lib/server-log";
+import { isStaging } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +39,7 @@ export async function GET(req: NextRequest) {
     db = false;
   }
   return NextResponse.json(
-    { ok: db, db, version: version(), commit: commit() },
+    { ok: db, db, version: version(), commit: commit(), ...(isStaging() ? { environment: "staging" } : {}) },
     {
       status: db ? 200 : 503,
       headers: {

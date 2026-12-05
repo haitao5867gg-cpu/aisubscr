@@ -1,0 +1,13 @@
+[Unit]
+Description=AISubScr encrypted backup (%i)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/aisubscr/backup-%i.env
+ExecStart=/usr/bin/python3 /usr/local/lib/aisubscr/recovery.py backup --environment %i
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full
+UMask=0077
