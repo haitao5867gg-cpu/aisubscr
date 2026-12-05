@@ -1,0 +1,17 @@
+[Unit]
+Description=Deploy AISubScr revisions approved by GitHub Actions
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+StateDirectory=aisubscr-cd
+StateDirectoryMode=0700
+UMask=0077
+Environment=GIT_TERMINAL_PROMPT=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null NEXT_TELEMETRY_DISABLED=1
+ExecStart=/usr/bin/python3 /usr/local/lib/aisubscr/cd.py
+TimeoutStartSec=25min
+Nice=10
+NoNewPrivileges=true
+ProtectHome=true
+PrivateTmp=true

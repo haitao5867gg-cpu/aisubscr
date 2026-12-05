@@ -1,0 +1,10 @@
+[Unit]
+Description=Check GitHub for approved AISubScr releases
+
+[Timer]
+OnBootSec=45s
+OnUnitInactiveSec=3min
+Unit=aisubscr-cd.service
+
+[Install]
+WantedBy=timers.target
