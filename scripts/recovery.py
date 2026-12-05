@@ -4,6 +4,7 @@
 import argparse
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
+from filecmp import cmp
 import fcntl
 import hashlib
 import json
@@ -17,6 +18,8 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+from urllib.error import HTTPError
+from urllib.request import urlopen
 from uuid import uuid4
 
 
@@ -27,6 +30,7 @@ REPOSITORY = re.compile(r"[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+")
 SNAPSHOT = re.compile(r"aisubscr-(production|staging)-\d{8}T\d{6}Z-[a-f0-9]{8}\.tar\.gz\.age")
 AGE_HEADER = b"age-encryption.org/v1\n"
 MAX_RELEASE_ASSET = 2 * 1024**3
+MAX_GIT_ASSET = 100 * 1024**2
 
 
 class RecoveryError(Exception):
@@ -34,12 +38,12 @@ class RecoveryError(Exception):
 
 
 @contextmanager
-def release_lock(path):
+def file_lock(path, mode):
     if path is None:
         yield
         return
     with path.open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_SH)
+        fcntl.flock(lock, mode)
         yield
 
 
@@ -99,7 +103,7 @@ def create_snapshot(environment, shared, output, recipients, lock):
     with tempfile.TemporaryDirectory(prefix=".snapshot-", dir=output) as directory:
         staged = Path(directory)
         encrypted = staged / name
-        with release_lock(lock):
+        with file_lock(lock, fcntl.LOCK_SH):
             manifest = {
                 "format": 1,
                 "environment": environment,
@@ -134,9 +138,13 @@ def check_archive(path):
             raise RecoveryError("Backup file is not age encrypted")
 
 
-def upload_snapshot(archive, repo):
-    if not REPOSITORY.fullmatch(repo) or repo.lower() == "haitao5867gg-cpu/aisubscr":
+def require_backup_repo(repo):
+    if not repo or not REPOSITORY.fullmatch(repo) or repo.lower() == "haitao5867gg-cpu/aisubscr":
         raise RecoveryError("Use the dedicated private backup repository")
+
+
+def upload_snapshot(archive, repo):
+    require_backup_repo(repo)
     check_archive(archive)
     size = archive.stat().st_size
     if size >= MAX_RELEASE_ASSET:
@@ -172,6 +180,65 @@ def upload_snapshot(archive, repo):
             print(release["url"])
             return
     raise RecoveryError("GitHub release does not contain the completed encrypted snapshot")
+
+
+def git_publish_snapshot(archive, repo, checkout):
+    require_backup_repo(repo)
+    check_archive(archive)
+    if archive.stat().st_size >= MAX_GIT_ASSET:
+        raise RecoveryError("Backup exceeds the GitHub file limit. Upload it as a release asset")
+
+    # The public API must deny access and the deploy key must grant access
+    # to the same repository before uploading its encrypted artifacts.
+    try:
+        with urlopen(f"https://api.github.com/repos/{repo}", timeout=15):
+            raise RecoveryError("GitHub backup repository must be private")
+    except HTTPError as error:
+        if error.code != 404:
+            raise RecoveryError("Could not verify backup repository visibility") from error
+
+    branch = f"snapshots-{SNAPSHOT.fullmatch(archive.name).group(1)}"
+
+    def git(*args, check=True):
+        return subprocess.run(
+            ["git", "-C", str(checkout), *args], check=check, capture_output=True, text=True,
+            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+        )
+
+    with file_lock(checkout / ".git" / "aisubscr-backup.lock", fcntl.LOCK_EX):
+        if git("remote", "get-url", "origin").stdout.strip() != f"git@github.com:{repo}.git":
+            raise RecoveryError("Backup checkout points to a different repository")
+        if git("branch", "--show-current").stdout.strip() != branch:
+            raise RecoveryError("Backup checkout points to a different environment")
+        git("fetch", "origin", branch)
+        git("merge", "--ff-only", "FETCH_HEAD")
+
+        snapshots = checkout / "snapshots"
+        if snapshots.is_symlink():
+            raise RecoveryError("Backup checkout contains a symlink at the snapshot directory")
+        snapshots.mkdir(exist_ok=True)
+        copy = snapshots / archive.name
+        if copy.is_symlink():
+            raise RecoveryError("Refusing to replace a link in the backup checkout")
+        if copy.exists():
+            if not cmp(copy, archive, shallow=False):
+                raise RecoveryError("An encrypted snapshot with the same name already exists")
+        else:
+            with archive.open("rb") as source, copy.open("xb") as dest:
+                shutil.copyfileobj(source, dest)
+        relative = str(copy.relative_to(checkout))
+        git("add", "--", relative)
+        if git("diff", "--cached", "--quiet", "--", relative, check=False).returncode == 1:
+            git("commit", "--only", "-m", f"Save {archive.name}", "--", relative)
+        git("push", "origin", f"HEAD:refs/heads/{branch}")
+    print(f"https://github.com/{repo}/blob/{branch}/{relative}")
+
+
+def publish(archive, repo, checkout):
+    if checkout is None:
+        upload_snapshot(archive, repo)
+    else:
+        git_publish_snapshot(archive, repo, checkout)
 
 
 def unpack(source, output):
@@ -245,8 +312,11 @@ def main():
     backup.add_argument("--output-dir", type=Path)
     backup.add_argument("--recipients", type=Path)
     backup.add_argument("--github-repo", default=os.getenv("AISUBSCR_BACKUP_REPO"))
+    backup.add_argument("--git-checkout", type=Path,
+                        default=os.getenv("AISUBSCR_BACKUP_GIT_CHECKOUT"))
     upload = commands.add_parser("upload")
     upload.add_argument("--github-repo", required=True)
+    upload.add_argument("--git-checkout", type=Path)
     upload.add_argument("archive", type=Path)
     restore = commands.add_parser("restore")
     shared_args(restore)
@@ -264,17 +334,17 @@ def main():
             recipients = args.recipients or Path(f"/etc/aisubscr/backup-{args.environment}.recipients")
             snapshot = create_snapshot(args.environment, shared, output, recipients, lock)
             print(snapshot, flush=True)
-            if args.github_repo:
-                upload_snapshot(snapshot, args.github_repo)
+            if args.github_repo or args.git_checkout:
+                publish(snapshot, args.github_repo, args.git_checkout)
         elif args.command == "upload":
-            upload_snapshot(args.archive, args.github_repo)
+            publish(args.archive, args.github_repo, args.git_checkout)
         else:
             restore_snapshot(args.archive, args.identity, args.environment, args.destination)
     except RecoveryError as error:
         print(f"recovery: {error}", file=sys.stderr)
         return 1
     except subprocess.CalledProcessError:
-        print("recovery: age or GitHub failed. Check the identity, repository access and connectivity.", file=sys.stderr)
+        print("recovery: an encryption or GitHub command failed. Check the identity, repository access and connectivity.", file=sys.stderr)
         return 1
     except (OSError, ValueError, sqlite3.Error, tarfile.TarError):
         print("recovery: could not read, write or validate the snapshot. Check paths and permissions.", file=sys.stderr)
