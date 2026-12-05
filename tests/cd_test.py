@@ -64,6 +64,16 @@ class ProductionReleaseTests(unittest.TestCase):
         self.assertTrue(cd.consumed("production", production_run()))
         self.assertFalse(cd.consumed("production", {**production_run(), "run_attempt": 2}))
 
+    @patch.object(cd, "execute")
+    @patch.object(cd, "consumed", return_value=False)
+    @patch.object(cd, "github")
+    def test_old_production_deployments_are_not_replayed_without_local_state(self, api, consumed, execute):
+        run = {**production_run(), "status": "completed", "conclusion": "success"}
+        api.return_value = {"workflow_runs": [run]}
+        cd.poll_production()
+        self.assertEqual(api.call_count, 1)
+        execute.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

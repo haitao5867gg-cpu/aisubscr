@@ -194,7 +194,9 @@ def poll_production():
         if not request:
             continue
         operation, target = request
-        if run["status"] == "completed" and run["conclusion"] != "success":
+        if run["status"] == "completed" and (
+            operation != "verify" or run["conclusion"] != "success"
+        ):
             continue
         if run["status"] not in {"in_progress", "completed"}:
             continue
@@ -223,8 +225,11 @@ def poll_staging():
 
 if __name__ == "__main__":
     # One timer serializes staging and production, including migrations and backups.
-    try:
-        poll_production()
-        poll_staging()
-    except (ReleaseError, HTTPError, URLError, OSError, ValueError, subprocess.SubprocessError) as error:
-        raise SystemExit(f"CD cycle failed: {error}") from None
+    errors = []
+    for environment, poll in (("production", poll_production), ("staging", poll_staging)):
+        try:
+            poll()
+        except (ReleaseError, HTTPError, URLError, OSError, ValueError, subprocess.SubprocessError) as error:
+            errors.append(f"{environment}: {error}")
+    if errors:
+        raise SystemExit("CD cycle failed: " + "; ".join(errors))
