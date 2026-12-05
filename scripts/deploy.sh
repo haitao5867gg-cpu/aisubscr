@@ -17,8 +17,8 @@
 # write .next/cache. Symlinks to shared data are not followed.
 #
 # After a healthy switch, only the newest KEEP_RELEASES directories are kept
-# (default 5). The current release and the previous target are never deleted,
-# even when they are older than that window.
+# (default 5, or 0 to disable pruning). The current release and the previous
+# target are always retained.
 #
 # --rollback points the symlink at the previous release, restarts, and checks
 # /api/health. It does not build, migrate, seed, or delete uploads.
@@ -40,10 +40,13 @@ RELEASE_ENV="${RELEASE_ENV:-$SHARED_DIR/release.env}"
 PREVIOUS_FILE="${PREVIOUS_FILE:-$SHARED_DIR/previous-release}"
 KEEP_RELEASES="${KEEP_RELEASES:-5}"
 
+ENVIRONMENT="production"
 REPO=""
 REF="HEAD"
 FETCH=1
 ROLLBACK=0
+VERIFY_STAGING=0
+EXPECTED_ROLLBACK=""
 
 phase="check"
 release=""
@@ -53,21 +56,24 @@ switched=0
 commit_written=0
 previous_target=""
 release_env_backup=""
+build_home=""
 
 usage() {
   cat <<'EOF'
-Usage: deploy.sh [--ref <git-ref>] [--repo <path>] [--no-fetch]
-       deploy.sh --rollback
+Usage: deploy.sh [--environment production|staging] [--ref <git-ref>] [--repo <path>] [--no-fetch] [--verify-staging]
+       deploy.sh [--environment production|staging] --rollback
 
-Build a new release, migrate only when needed, switch /opt/aisubscr-current,
-and roll back if /api/health does not report the new commit.
+Build a new release, migrate only when needed, switch the current link,
+and roll back if /api/health does not report the expected release.
+Production is the default. Staging uses a separate service and data paths.
 
 --rollback switches to the previous release and health-checks it. A failed
 health check restores the release that was current. It does not build, migrate,
 or seed.
 
 KEEP_RELEASES (default 5) is how many release directories to keep. The current
-release and the previous target are never deleted.
+release and the previous target are never deleted. Set 0 to disable pruning.
+--expect-rollback <commit> requires the previous release to match that commit.
 
 Does not seed the database and does not delete uploads.
 EOF
@@ -88,6 +94,11 @@ fi
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --environment)
+      [[ $# -ge 2 ]] || die "--environment needs production or staging"
+      ENVIRONMENT="$2"
+      shift 2
+      ;;
     --ref)
       [[ $# -ge 2 ]] || die "--ref needs a commit or branch"
       REF="$2"
@@ -102,9 +113,18 @@ while [[ $# -gt 0 ]]; do
       FETCH=0
       shift
       ;;
+    --verify-staging)
+      VERIFY_STAGING=1
+      shift
+      ;;
     --rollback)
       ROLLBACK=1
       shift
+      ;;
+    --expect-rollback)
+      [[ $# -ge 2 && "$2" =~ ^[0-9a-f]{40}$ ]] || die "--expect-rollback needs a full commit"
+      EXPECTED_ROLLBACK="$2"
+      shift 2
       ;;
     -h|--help)
       usage
@@ -116,8 +136,46 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+case "$ENVIRONMENT" in
+  production) ;;
+  staging)
+    RELEASES_DIR="/opt/aisubscr-staging-releases"
+    CURRENT_LINK="/opt/aisubscr-staging-current"
+    SHARED_DIR="/opt/aisubscr-staging-shared"
+    SERVICE="aisubscr-staging.service"
+    SERVICE_USER="aisubscr-staging"
+    HEALTH_URL="http://127.0.0.1:3001/api/health"
+    ENV_FILE="$SHARED_DIR/.env"
+    DB_FILE="$SHARED_DIR/staging.db"
+    UPLOADS_DIR="$SHARED_DIR/uploads"
+    RELEASE_ENV="$SHARED_DIR/release.env"
+    PREVIOUS_FILE="$SHARED_DIR/previous-release"
+    REPO="${REPO:-/opt/aisubscr-staging}"
+
+    # Reject aliases to production paths, including data paths left over from a failed setup.
+    for staging_path in "$SHARED_DIR" "$RELEASES_DIR" "$ENV_FILE" "$DB_FILE" "$UPLOADS_DIR" "$RELEASE_ENV" "$PREVIOUS_FILE"; do
+      [[ ! -L "$staging_path" ]] || die "staging path is a symlink: $staging_path"
+    done
+    if [[ -L "$CURRENT_LINK" ]]; then
+      staging_current="$(readlink -f -- "$CURRENT_LINK" || true)"
+      [[ "$staging_current" == "$RELEASES_DIR/"* ]] || die "staging current link is outside staging releases"
+    fi
+    [[ "$(readlink -f -- "$REPO" || true)" != /opt/aisubscr ]] || die "staging requires a separate checkout"
+    readonly ENVIRONMENT RELEASES_DIR CURRENT_LINK SHARED_DIR SERVICE SERVICE_USER HEALTH_URL
+    readonly ENV_FILE DB_FILE UPLOADS_DIR RELEASE_ENV PREVIOUS_FILE
+    ;;
+  *) die "invalid environment: $ENVIRONMENT" ;;
+esac
+
+if [[ "$VERIFY_STAGING" -eq 1 && ( "$ENVIRONMENT" != "production" || "$ROLLBACK" -eq 1 ) ]]; then
+  die "--verify-staging is for forward production releases"
+fi
+
 if [[ "$ROLLBACK" -eq 1 && "$REF" != "HEAD" ]]; then
   die "--rollback does not take --ref"
+fi
+if [[ "$ROLLBACK" -eq 0 && -n "$EXPECTED_ROLLBACK" ]]; then
+  die "--expect-rollback requires --rollback"
 fi
 
 if [[ -z "$REPO" ]]; then
@@ -130,7 +188,7 @@ command -v flock >/dev/null 2>&1 || die "flock is required"
 if [[ "$ROLLBACK" -eq 0 ]]; then
   command -v git >/dev/null 2>&1 || die "git is required"
   command -v npm >/dev/null 2>&1 || die "npm is required"
-  [[ -d "$REPO/.git" || -f "$REPO/.git" ]] || die "$REPO is not a git checkout"
+  git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1 || die "$REPO is not a git repository"
   [[ -f "$ENV_FILE" ]] || die "missing $ENV_FILE"
   [[ -f "$DB_FILE" ]] || die "missing $DB_FILE"
   [[ -d "$UPLOADS_DIR" ]] || die "missing $UPLOADS_DIR (move the live public/uploads here; this script will not create or delete it)"
@@ -138,24 +196,6 @@ fi
 if [[ -e "$CURRENT_LINK" && ! -L "$CURRENT_LINK" ]]; then
   die "$CURRENT_LINK exists and is not a symlink"
 fi
-
-load_env_file() {
-  local file="$1" line key value
-  while IFS= read -r line || [[ -n "$line" ]]; do
-    line="${line#"${line%%[![:space:]]*}"}"
-    [[ -z "$line" || "${line:0:1}" == "#" ]] && continue
-    [[ "$line" == export\ * ]] && line="${line#export }"
-    [[ "$line" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]] || die "cannot parse a line in $file"
-    key="${line%%=*}"
-    value="${line#*=}"
-    if [[ "$value" == \"*\" && "$value" == *\" ]]; then
-      value="${value:1:${#value}-2}"
-    elif [[ "$value" == \'*\' && "$value" == *\' ]]; then
-      value="${value:1:${#value}-2}"
-    fi
-    export "${key}=${value}"
-  done < "$file"
-}
 
 switch_current() {
   local target="$1" link_dir tmp
@@ -170,25 +210,25 @@ switch_current() {
 }
 
 save_release_env() {
-  if [[ -f "$RELEASE_ENV" ]]; then
-    release_env_backup="$(mktemp)"
-    cp -p -- "$RELEASE_ENV" "$release_env_backup"
+  if [[ -f "$RELEASE_ENV" && ! -L "$RELEASE_ENV" ]]; then
+    release_env_backup="$(mktemp "$(dirname -- "$CURRENT_LINK")/.aisubscr-release-env.XXXXXX")"
+    cp -Pp -- "$RELEASE_ENV" "$release_env_backup"
   fi
 }
 
 write_release_env() {
   local tmp
-  tmp="$(mktemp "${SHARED_DIR}/release.env.XXXXXX")"
+  tmp="$(mktemp "$(dirname -- "$CURRENT_LINK")/.aisubscr-release-env.XXXXXX")"
   printf 'GIT_COMMIT=%s\n' "$1" > "$tmp"
   chmod 600 "$tmp"
-  mv -f -- "$tmp" "$RELEASE_ENV"
+  mv -Tf -- "$tmp" "$RELEASE_ENV"
   commit_written=1
 }
 
 restore_release_env() {
   [[ "$commit_written" -eq 1 ]] || return 0
   if [[ -n "$release_env_backup" && -f "$release_env_backup" ]]; then
-    mv -f -- "$release_env_backup" "$RELEASE_ENV"
+    mv -Tf -- "$release_env_backup" "$RELEASE_ENV"
     release_env_backup=""
   else
     rm -f -- "$RELEASE_ENV"
@@ -264,6 +304,9 @@ rollback() {
 on_exit() {
   local code=$?
   trap - EXIT
+  if [[ -n "$build_home" ]]; then
+    rm -rf -- "$build_home" || true
+  fi
   if [[ "$code" -eq 0 ]]; then
     [[ -n "$release_env_backup" && -f "$release_env_backup" ]] && rm -f -- "$release_env_backup"
     exit 0
@@ -302,6 +345,7 @@ require_unit() {
 
 link_shared() {
   local extra placeholder
+  [[ ! -L "$release/public" && ! -L "$release/prisma" ]] || die "public and prisma must be release directories"
   if [[ -d "$release/public/uploads" && ! -L "$release/public/uploads" ]]; then
     extra="$(find "$release/public/uploads" -mindepth 1 ! -name '.gitkeep' -print -quit || true)"
     [[ -z "$extra" ]] || die "the new release contains files under public/uploads; refusing to continue"
@@ -319,7 +363,18 @@ link_shared() {
 }
 
 health_matches() {
-  HEALTH_EXPECT="$1" HEALTH_BODY="$2" node -e 'const expected=process.env.HEALTH_EXPECT||""; const body=process.env.HEALTH_BODY||""; let data; try { data=JSON.parse(body);} catch { process.exit(1);} if (data && data.ok===true && data.db===true && String(data.commit||"").toLowerCase()===expected.toLowerCase()) process.exit(0); process.exit(1);'
+  HEALTH_EXPECT="$1" HEALTH_BODY="$2" HEALTH_ENVIRONMENT="$ENVIRONMENT" node -e '
+    try {
+      const health = JSON.parse(process.env.HEALTH_BODY);
+      const commit = String(health.commit || "").toLowerCase();
+      const expected = process.env.HEALTH_EXPECT.toLowerCase();
+      const environment = health.environment || "production";
+      process.exit(health.ok === true && health.db === true &&
+        commit === expected && environment === process.env.HEALTH_ENVIRONMENT ? 0 : 1);
+    } catch {
+      process.exit(1);
+    }
+  '
 }
 
 wait_healthy() {
@@ -350,17 +405,17 @@ record_previous() {
   [[ -n "$target" && -d "$target" ]] || return 0
   real="$(readlink -f -- "$target")"
   inside_releases "$real" || return 0
-  tmp="$(mktemp "${SHARED_DIR}/previous-release.XXXXXX")"
+  tmp="$(mktemp "$(dirname -- "$CURRENT_LINK")/.aisubscr-previous.XXXXXX")"
   printf '%s\n' "$real" > "$tmp"
   chmod 600 "$tmp"
-  mv -f -- "$tmp" "$PREVIOUS_FILE"
+  mv -Tf -- "$tmp" "$PREVIOUS_FILE"
 }
 
 # The recorded previous release, or the newest other commit directory.
 select_previous() {
   local current="$1" recorded="" path real best="" best_mtime=-1 mtime
   current="$(readlink -f -- "$current")"
-  if [[ -f "$PREVIOUS_FILE" ]]; then
+  if [[ -f "$PREVIOUS_FILE" && ! -L "$PREVIOUS_FILE" ]]; then
     IFS= read -r recorded < "$PREVIOUS_FILE" || recorded=""
   fi
   if [[ -n "$recorded" && -d "$recorded" ]]; then
@@ -393,6 +448,7 @@ perform_rollback() {
   previous="$(select_previous "$current")" || die "no previous release to roll back to"
   sha="$(basename -- "$previous")"
   [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || die "previous release is not a commit directory"
+  [[ -z "$EXPECTED_ROLLBACK" || "$sha" == "$EXPECTED_ROLLBACK" ]] || die "previous release does not match the approved commit"
   previous_target="$current"
   phase="switching"
   save_release_env
@@ -419,6 +475,7 @@ prune_old_releases() {
   local keep path real current_real previous_real recorded="" index=0 listed _mtime
   keep="${KEEP_RELEASES:-5}"
   [[ "$keep" =~ ^[0-9]+$ ]] || keep=5
+  [[ "$keep" -gt 0 ]] || return 0
   current_real="$(readlink -f -- "$release")"
   previous_real=""
   if [[ -n "$previous_target" ]]; then
@@ -455,6 +512,8 @@ if ! flock -n 9; then
 fi
 
 trap on_exit EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
 require_unit
 
 if [[ "$ROLLBACK" -eq 1 ]]; then
@@ -472,10 +531,27 @@ release="${RELEASES_DIR}/${SHA}"
 if [[ -L "$CURRENT_LINK" ]]; then
   previous_target="$(readlink -f -- "$CURRENT_LINK" || true)"
   if [[ -n "$previous_target" && "$previous_target" == "$(readlink -f -- "$release" 2>/dev/null || true)" ]]; then
-    echo "deploy.sh: ${SHA} is already the current release"
+    wait_healthy "$SHA"
+    echo "deploy.sh: ${SHA} is already the current healthy release"
     phase="done"
     exit 0
   fi
+fi
+
+if [[ "$VERIFY_STAGING" -eq 1 ]]; then
+  staging_sha="$(curl -fsS --max-time 8 http://127.0.0.1:3001/api/health | node -e '
+    const body = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+    if (body.ok !== true || body.db !== true || body.environment !== "staging" || !/^[0-9a-f]{40}$/.test(body.commit)) {
+      process.exit(1);
+    }
+    process.stdout.write(body.commit);
+  ')" || die "staging must report a healthy tested release"
+  staging_tree="$(git -C /opt/aisubscr-staging rev-parse --verify "$staging_sha^{tree}")"
+  target_tree="$(git -C "$REPO" rev-parse --verify "$SHA^{tree}")"
+  [[ "$staging_tree" == "$target_tree" ]] || die "the release content differs from staging"
+  script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  python3 "$script_dir/recovery.py" status --environment production
+  echo "deploy.sh: ready from staging $staging_sha for production $SHA"
 fi
 
 phase="build"
@@ -486,21 +562,43 @@ if [[ -e "$release" ]]; then
 fi
 mkdir -p -- "$release"
 release_created=1
-git -C "$REPO" archive --format=tar "$SHA" | tar -x -C "$release"
+git -C "$REPO" archive --format=tar "$SHA" | tar -x --no-same-owner --no-same-permissions -C "$release"
 link_shared
 
-cd "$release" || die "cannot enter $release"
-env -u NODE_ENV npm ci --no-audit --no-fund
-env NODE_ENV=production GIT_COMMIT="$SHA" npm run build
+run_release() {
+  if [[ "$EUID" -eq 0 ]]; then
+    runuser -u "$SERVICE_USER" -- env HOME="$build_home" XDG_CACHE_HOME="$build_home/.cache" "$@"
+  else
+    "$@"
+  fi
+}
 
-load_env_file "$ENV_FILE"
-status_output="$(npx prisma migrate status 2>&1)" && status_code=0 || status_code=$?
+cd "$release" || die "cannot enter $release"
+own_release "$release" || die "could not chown $release to $SERVICE_USER"
+if [[ "$EUID" -eq 0 ]]; then
+  build_home="$(mktemp -d /tmp/aisubscr-build.XXXXXXXX)"
+  "${CHOWN[@]}" -- "${SERVICE_USER}:" "$build_home"
+fi
+export DATABASE_URL="file:$DB_FILE"
+if [[ "$ENVIRONMENT" == "staging" ]]; then
+  export AISUBSCR_ENV=staging
+  export UPLOADS_DIR
+  export NEXT_PUBLIC_SITE_URL=https://staging.aisubscr.com
+  export PAYMENT_PROVIDER=mock MAIL_PROVIDER=console R2_PUBLIC_BASE_URL=""
+fi
+
+run_release env -u NODE_ENV npm ci --no-audit --no-fund
+if [[ "$ENVIRONMENT" == "staging" && ! -L "$CURRENT_LINK" && ! -s "$DB_FILE" ]]; then
+  run_release npx prisma migrate deploy
+fi
+run_release env NODE_ENV=production GIT_COMMIT="$SHA" npm run build
+
+status_output="$(run_release npx prisma migrate status 2>&1)" && status_code=0 || status_code=$?
 if [[ "$status_code" -eq 0 ]]; then
   pending=0
 elif [[ "$status_output" == *"not yet been applied"* ]]; then
   pending=1
 else
-  printf '%s\n' "$status_output" >&2
   die "prisma migrate status failed; the service was not stopped"
 fi
 
@@ -508,7 +606,7 @@ if [[ "$pending" -eq 1 ]]; then
   phase="stopped"
   service_stopped=1
   "${SYSTEMCTL[@]}" stop "$SERVICE"
-  npx prisma migrate deploy
+  run_release npx prisma migrate deploy
 fi
 
 save_release_env

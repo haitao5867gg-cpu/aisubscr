@@ -1,0 +1,78 @@
+name: Production release
+run-name: Production ${{ inputs.operation }} ${{ inputs.sha || github.sha }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Review a release, roll back code, or verify the running version
+        required: true
+        type: choice
+        default: verify
+        options: [verify, deploy, rollback]
+      sha:
+        description: Full commit for verify or rollback. Leave blank for deploy.
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: aisubscr-production
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.repository == 'haitao5867gg-cpu/aisubscr' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    outputs:
+      sha: ${{ steps.target.outputs.sha }}
+    steps:
+      - name: Validate the requested commit
+        id: target
+        env:
+          OPERATION: ${{ inputs.operation }}
+          REQUESTED_SHA: ${{ inputs.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          case "$OPERATION" in
+            deploy)
+              [[ -z "$REQUESTED_SHA" ]]
+              gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&head_sha=$GITHUB_SHA" \
+                --jq '.total_count' | grep -Eq '^[1-9][0-9]*$'
+              target="$GITHUB_SHA"
+              ;;
+            verify|rollback)
+              target="$REQUESTED_SHA"
+              ;;
+            *) exit 1 ;;
+          esac
+          [[ "$target" =~ ^[0-9a-f]{40}$ ]]
+          printf 'sha=%s\n' "$target" >> "$GITHUB_OUTPUT"
+
+  authorize:
+    name: Authorize production
+    needs: prepare
+    runs-on: ubuntu-24.04
+    environment:
+      name: production
+      url: https://aisubscr.com
+    steps:
+      - run: echo 'Release request approved'
+
+  verify:
+    name: Verify live production
+    needs: [prepare, authorize]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Confirm the requested revision at the HTTPS edge
+        env:
+          TARGET_SHA: ${{ needs.prepare.outputs.sha }}
+        run: bash scripts/wait-for-release.sh production "$TARGET_SHA"

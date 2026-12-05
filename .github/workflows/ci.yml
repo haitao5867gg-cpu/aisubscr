@@ -2,8 +2,12 @@ name: ci
 
 on:
   pull_request:
+    branches: [main, staging]
   push:
-    branches: [main]
+    branches: [main, staging]
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -20,9 +24,11 @@ jobs:
       NEXT_TELEMETRY_DISABLED: "1"
       GIT_COMMIT: ${{ github.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 22
           cache: npm
@@ -39,6 +45,19 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+
+      - name: Verify release automation
+        run: |
+          bash -n scripts/deploy.sh
+          bash -n scripts/wait-for-release.sh
+          python3 -m unittest discover -s tests -p cd_test.py
+          if test -f tests/recovery_test.py; then
+            if ! command -v age >/dev/null; then
+              sudo apt-get update -qq
+              sudo apt-get install -y --no-install-recommends age
+            fi
+            python3 tests/recovery_test.py
+          fi
       - run: npm run build
         env:
           DATABASE_URL: file:/tmp/aisubscr-ci/build.db
@@ -52,3 +71,22 @@ jobs:
           CI: "true"
           PLAYWRIGHT_BROWSER_CHANNEL: chrome
           DATABASE_URL: file:/tmp/aisubscr-e2e/test.db
+
+  staging:
+    name: Verify live staging
+    if: github.repository == 'haitao5867gg-cpu/aisubscr' && github.event_name == 'push' && github.ref == 'refs/heads/staging'
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: staging
+      url: https://staging.aisubscr.com
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Confirm the deployed revision at the HTTPS edge
+        run: bash scripts/wait-for-release.sh staging "$GITHUB_SHA"
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_HEALTH_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_HEALTH_CLIENT_SECRET }}

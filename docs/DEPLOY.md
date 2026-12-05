@@ -1,5 +1,7 @@
 # 零停机发布 / Zero-downtime deploy
 
+日常发布从 [GitHub CI/CD 流程](CICD.md) 发起。本页保留主机部署与应急操作说明。
+
 `scripts/deploy.sh` 在新目录里安装依赖并构建，旧进程继续对外服务。构建成功后才切换 `/opt/aisubscr-current` 并重启。健康检查未通过时自动切回上一版。
 
 脚本**不会**执行 `npm run db:seed`、`npm run db:setup`、`npx prisma db seed`、`prisma db push` 或 `prisma migrate reset`，也**不会**删除上传文件或数据库文件。
