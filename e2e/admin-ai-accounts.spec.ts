@@ -14,6 +14,7 @@ test("an administrator records, checks and marks an AI account sold", async ({ p
   });
   expect(created.status()).toBe(200);
   const { product } = await created.json();
+  await page.reload();
   const reference = "演练账号 " + Date.now() + "W".repeat(145);
   const form = page.getByRole("form", { name: "录入账号" });
   await form.getByLabel("平台", { exact: true }).fill("演练平台" + "W".repeat(55));
