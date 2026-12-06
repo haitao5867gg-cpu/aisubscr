@@ -9,7 +9,8 @@ import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
 import { inStock } from "@/lib/catalog";
 import { OfferDetails } from "@/components/OfferDetails";
-import { checkoutMethods } from "@/lib/payments";
+import { checkoutOfferAllowed } from "@/lib/offer-terms";
+import { checkoutMethods, salesMode } from "@/lib/payments";
 import { getActiveProduct, getPublicSettings } from "@/lib/public-content";
 import { pageMeta, productJsonLd } from "@/lib/seo";
 import { getSession } from "@/lib/session";
@@ -36,6 +37,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
   const available = inStock(product);
   const methods = checkoutMethods();
   const demo = methods.includes("MOCK");
+  const canCheckout = methods.length > 0 && checkoutOfferAllowed(product, salesMode());
 
   return (
     <div>
@@ -47,7 +49,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
           priceCents: product.priceCents,
           url: siteUrl() + "/products/" + product.id,
           image: product.imageUrl,
-          inStock: available && methods.length > 0 && !demo,
+          inStock: available && canCheckout && !demo,
           brand: settings?.siteName || t.siteName,
         })}
       />
@@ -76,7 +78,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
           loggedIn={Boolean(session.isLoggedIn)}
           inStock={available}
           stock={product.stock}
-          canCheckout={methods.length > 0}
+          canCheckout={canCheckout}
           demo={demo}
         />
         <div className="detail-main stack">

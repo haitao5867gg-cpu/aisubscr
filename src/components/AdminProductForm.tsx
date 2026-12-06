@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ChangeEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useDict } from "@/components/LocaleProvider";
 import type { ProductField, ProductFieldErrors } from "@/lib/product-input";
@@ -30,13 +31,11 @@ export function AdminProductForm({ product }: { product?: ProductSeed }) {
   const [name, setName] = useState(product?.name ?? "");
   const [description, setDescription] = useState(product?.description ?? "");
   const [priceYuan, setPriceYuan] = useState(product ? (product.priceCents / 100).toFixed(2) : "9.90");
-  const [stockEdit, setStockEdit] = useState<{ value: string; expected: number | null } | null>(null);
-  const savedStock = product?.stock ?? null;
-  const stock = stockEdit?.value ?? (savedStock === null ? "" : String(savedStock));
+  const accountStock = product?.usesAccountStock ?? true;
+  const stock = product ? product.stock : 0;
   const [lowStockThreshold, setLowStockThreshold] = useState(String(product?.lowStockThreshold ?? 5));
   const [sortOrder, setSortOrder] = useState(String(product?.sortOrder ?? 0));
   const [imageUrl, setImageUrl] = useState(product?.imageUrl ?? "");
-  const [usesAccountStock, setUsesAccountStock] = useState(product?.usesAccountStock ?? false);
   const [accessDays, setAccessDays] = useState(product?.accessDays?.toString() ?? "");
   const [deliveryMinutes, setDeliveryMinutes] = useState(product?.deliveryMinutes?.toString() ?? "");
   const [supportTerms, setSupportTerms] = useState(product?.supportTerms ?? "");
@@ -117,10 +116,6 @@ export function AdminProductForm({ product }: { product?: ProductSeed }) {
         else if (!Number.isFinite(price) || price <= 0) errors.priceCents = invalid.priceCents;
         const sort = Number(sortOrder);
         if (!Number.isInteger(sort)) errors.sortOrder = invalid.sortOrder;
-        const stockValue = stock.trim() ? Number(stock) : null;
-        if (!usesAccountStock && stockValue !== null && (!Number.isInteger(stockValue) || stockValue < 0)) {
-          errors.stock = invalid.stock;
-        }
         const thresholdValue = Number(lowStockThreshold);
         if (!Number.isInteger(thresholdValue) || thresholdValue < 0) {
           errors.lowStockThreshold = invalid.lowStockThreshold;
@@ -140,19 +135,11 @@ export function AdminProductForm({ product }: { product?: ProductSeed }) {
             description: description.trim(),
             priceCents: Math.round(price * 100),
             isSubscription,
-            usesAccountStock,
             accessDays: accessDays.trim() ? Number(accessDays) : null,
             deliveryMinutes: deliveryMinutes.trim() ? Number(deliveryMinutes) : null,
             supportTerms: supportTerms.trim() || null,
             active,
             imageUrl: imageUrl.trim(),
-            ...(usesAccountStock
-              ? {}
-              : !product
-                ? { stock: stockValue }
-              : stockEdit && stockValue !== stockEdit.expected
-                ? { stock: stockValue, expectedStock: stockEdit.expected }
-                : {}),
             lowStockThreshold: thresholdValue,
             sortOrder: sort,
           };
@@ -167,19 +154,13 @@ export function AdminProductForm({ product }: { product?: ProductSeed }) {
               showFieldErrors(form, data.fieldErrors);
               return;
             }
-            if (res.status === 409 && data.code === "STOCK_CHANGED") {
-              setStockEdit(null);
-              router.refresh();
-            }
             setError(typeof data.error === "string" && data.error ? data.error : zh.admin.actionFailed);
             return;
           }
-          setStockEdit(null);
           if (!product) {
             setName("");
             setDescription("");
             setImageUrl("");
-            setUsesAccountStock(false);
             setAccessDays("");
             setDeliveryMinutes("");
             setSupportTerms("");
@@ -215,11 +196,10 @@ export function AdminProductForm({ product }: { product?: ProductSeed }) {
           {fieldMessage("priceCents")}
         </div>
         <div>
-          <label className="label" htmlFor={field("stock")}>{zh.admin.stock}</label>
-          <input {...fieldAttributes("stock")} className="input" inputMode="numeric" value={stock} disabled={usesAccountStock} placeholder={zh.admin.stockHint} onChange={onFieldChange("stock", (value) => {
-            setStockEdit((previous) => ({ value, expected: previous ? previous.expected : savedStock }));
-          })} />
-          {fieldMessage("stock")}
+          <span className="label" id={field("stock-label")}>{accountStock ? zh.admin.availableStock : zh.admin.legacyStock}</span>
+          <output id={field("available-stock")} aria-labelledby={field("stock-label")} className="input" style={{ display: "block" }}>
+            {stock ?? zh.admin.unlimited}
+          </output>
         </div>
         <div>
           <label className="label" htmlFor={field("threshold")}>{zh.admin.lowStockThreshold}</label>
@@ -233,6 +213,11 @@ export function AdminProductForm({ product }: { product?: ProductSeed }) {
           {fieldMessage("sortOrder")}
         </div>
       </div>
+      {accountStock && (
+        <p className="muted" style={{ margin: 0 }}>
+          {zh.admin.accountStockHint} <Link className="text-link" href="/admin/ai-accounts">{zh.admin.manageAccountStock}</Link>
+        </p>
+      )}
       <div>
         <label className="label" htmlFor={field("file")}>{zh.admin.imageUpload}</label>
         <input
@@ -270,13 +255,6 @@ export function AdminProductForm({ product }: { product?: ProductSeed }) {
           <img src={imageUrl} alt="" style={{ width: 160, maxWidth: "100%", marginTop: "0.75rem" }} />
         )}
       </div>
-      <label className="row">
-        <input type="checkbox" checked={usesAccountStock} onChange={(event) => {
-          setUsesAccountStock(event.target.checked);
-          if (event.target.checked) clearFieldError("stock");
-        }} />
-        {zh.admin.accountStock}
-      </label>
       <fieldset className="card offer-editor">
         <legend>{zh.offer.title}</legend>
         <div className="filter-bar">

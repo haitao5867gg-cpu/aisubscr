@@ -55,43 +55,58 @@ test("product validation names the affected fields and moves focus to the first 
   await expect(row).toHaveCount(0);
 });
 
-test("an admin creates, edits, unlists, and deletes a product", async ({ page }) => {
+test("an admin manages a product whose stock follows the linked account checks", async ({ page }) => {
   test.setTimeout(60_000);
   const name = `冒烟商品 ${Date.now()}`;
+  const form = page.locator("form").filter({ has: page.locator("#new-name") });
+  await expect(form.locator('input[name="stock"]')).toHaveCount(0);
+  await expect(form.locator("#new-available-stock")).toHaveText("0");
   await page.locator("#new-name").fill(name);
-  await page.locator("#new-description").fill("质量回归用的商品，不含账号交付。");
+  await page.locator("#new-description").fill("用于验证账号库库存的演练商品。");
   await page.locator("#new-price").fill("12.50");
-  await page.locator("#new-stock").fill("4");
-  await page.locator("form").filter({ has: page.locator("#new-name") }).getByRole("button", { name: "保存" }).click();
+  const [created] = await Promise.all([
+    page.waitForResponse((response) => response.url().endsWith("/api/admin/products") && response.request().method() === "POST"),
+    form.getByRole("button", { name: "保存" }).click(),
+  ]);
+  expect(created.ok()).toBeTruthy();
+  const { product } = await created.json();
+  expect(product).toMatchObject({ stock: 0, usesAccountStock: true });
 
   const row = page.locator("details").filter({ hasText: name });
   await expect(row.locator("summary")).toContainText("¥12.50");
   await expect(row.locator("summary")).toContainText("上架");
-  await expect(row.locator("summary")).toContainText("库存 4");
+  await expect(row.locator("summary")).toContainText("库存 0");
+
+  const endpoint = "/api/admin/products/" + product.id;
+  expect((await page.request.patch(endpoint, { data: { stock: 9 } })).status()).toBe(400);
+  const registered = await page.request.post("/api/admin/ai-accounts", {
+    data: { platform: "库存演练", accountRef: name, productId: product.id },
+  });
+  expect(registered.status()).toBe(201);
+  const { account } = await registered.json();
+  await page.reload();
+  await expect(row.locator("summary")).toContainText("库存 0");
+  const accountEndpoint = "/api/admin/ai-accounts/" + account.id;
+  expect((await page.request.patch(accountEndpoint, { data: { checkStatus: "ACTIVE" } })).status()).toBe(200);
+  await page.reload();
+  await expect(row.locator("summary")).toContainText("库存 1");
 
   await page.goto("/products");
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 
   await page.goto("/admin/products");
   if (!(await row.getByLabel("价格（元）").isVisible())) await row.locator("summary").click();
-  const stock = row.getByLabel("库存", { exact: true });
-  const productId = (await stock.getAttribute("id"))!.replace(/-stock$/, "");
-  const endpoint = "/api/admin/products/" + productId;
+  const stock = row.locator("output");
+  await expect(stock).toHaveText("1");
   await row.getByLabel("价格（元）").fill("15.00");
-  expect((await page.request.patch(endpoint, { data: { stock: 3, expectedStock: 4 } })).status()).toBe(200);
   await row.getByRole("button", { name: "保存" }).click();
   await expect(row.locator("summary")).toContainText("¥15.00");
-  await expect(stock).toHaveValue("3");
+  await expect(stock).toHaveText("1");
 
-  await stock.fill("6");
-  expect((await page.request.patch(endpoint, { data: { stock: 2, expectedStock: 3 } })).status()).toBe(200);
-  await row.getByRole("button", { name: "保存" }).click();
-  await expect(row.getByText("库存已更新。请查看最新剩余数量后重新提交。")).toBeVisible();
-  await expect(stock).toHaveValue("2");
-
-  await stock.fill("0");
-  await row.getByRole("button", { name: "保存" }).click();
+  expect((await page.request.patch(accountEndpoint, { data: { checkStatus: "BANNED" } })).status()).toBe(200);
+  await page.reload();
   await expect(row.locator("summary")).toContainText("库存 0");
+  await row.locator("summary").click();
   await row.getByRole("checkbox", { name: "在商城显示" }).uncheck();
   await row.getByRole("button", { name: "保存" }).click();
   await expect(row.locator("summary")).toContainText("¥15.00");

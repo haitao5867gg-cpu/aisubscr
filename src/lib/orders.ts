@@ -5,7 +5,7 @@ import { checkoutCartKey, type CheckoutQuote } from "./checkout";
 import { reserveCoupon } from "./coupons";
 import { prisma } from "./db";
 import { orderExpiresAt, resolveExpireMinutes } from "./order-expiry";
-import { completeAccountOffer, offerTerms, offerVersion } from "./offer-terms";
+import { checkoutOfferAllowed, offerTerms, offerVersion } from "./offer-terms";
 import { checkoutMethods, salesMode } from "./payments";
 
 export function generateOrderNo() {
@@ -50,7 +50,9 @@ export async function createOrderFromItems(
     const orderItems = ids.map((id) => {
       const product = productMap.get(id)!;
       const quantity = merged.get(id)!;
-      if (mode === "LIVE" && !completeAccountOffer(product)) throw new Error("OFFER_INCOMPLETE");
+      if (!checkoutOfferAllowed(product, mode)) {
+        throw new Error(mode === "LIVE" ? "OFFER_INCOMPLETE" : "CHECKOUT_PAUSED");
+      }
       if (!product.usesAccountStock && product.stock !== null && product.stock < quantity) throw new Error("OUT_OF_STOCK");
       subtotalCents += product.priceCents * quantity;
       return {
