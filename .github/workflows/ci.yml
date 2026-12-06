@@ -69,6 +69,7 @@ jobs:
           npm run test:e2e
         env:
           CI: "true"
+          AISUBSCR_ENV: ${{ (github.base_ref == 'staging' || github.ref == 'refs/heads/staging') && 'staging' || '' }}
           PLAYWRIGHT_BROWSER_CHANNEL: chrome
           DATABASE_URL: file:/tmp/aisubscr-e2e/test.db
 
