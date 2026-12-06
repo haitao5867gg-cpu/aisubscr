@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
+import { accountStockForProducts } from "@/lib/account-stock";
 import { actorFrom, writeAudit } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { productPatchData, productPatchSchema, productSnapshot, productValidationError } from "@/lib/product-input";
@@ -28,12 +29,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const result = await prisma.$transaction(async (tx) => {
     const before = await tx.product.findUnique({ where: { id } });
     if (!before) return { kind: "missing" } as const;
-    if (input.expectedStock !== undefined && before.stock !== input.expectedStock) {
-      return { kind: "stock-changed" } as const;
-    }
-    const data = productPatchData(input);
-    if (input.usesAccountStock ?? before.usesAccountStock) data.stock = 0;
-    const product = await tx.product.update({ where: { id }, data });
+    const product = await tx.product.update({ where: { id }, data: productPatchData(input) });
     await writeAudit(tx, {
       ...actor,
       action: "product.update",
@@ -47,11 +43,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (result.kind === "missing") {
     return NextResponse.json({ error: t.shop.productMissing }, { status: 404 });
   }
-  if (result.kind === "stock-changed") {
-    return NextResponse.json({ code: "STOCK_CHANGED", error: t.admin.stockChanged }, { status: 409 });
-  }
   refreshPublic("catalog");
-  return NextResponse.json({ product: result.product });
+  const [product] = await accountStockForProducts([result.product]);
+  return NextResponse.json({ product });
 }
 
 export async function DELETE(_: Request, { params }: { params: Promise<{ id: string }> }) {

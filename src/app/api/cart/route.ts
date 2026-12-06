@@ -8,11 +8,11 @@ import { checkoutMethods, salesMode } from "@/lib/payments";
 import { getSession } from "@/lib/session";
 import { accountStockForProducts } from "@/lib/account-stock";
 import { prisma } from "@/lib/db";
-import { completeAccountOffer } from "@/lib/offer-terms";
+import { checkoutOfferAllowed } from "@/lib/offer-terms";
 
 async function readCartProduct(id: string) {
   const product = await prisma.product.findFirst({ where: { id, active: true } });
-  if (!product || (salesMode() === "LIVE" && !completeAccountOffer(product))) return null;
+  if (!product || !checkoutOfferAllowed(product, salesMode())) return null;
   return (await accountStockForProducts([product]))[0];
 }
 

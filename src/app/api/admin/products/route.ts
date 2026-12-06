@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
+import { accountStockForProducts } from "@/lib/account-stock";
 import { actorFrom, writeAudit } from "@/lib/audit";
 import { catalogOrderBy } from "@/lib/catalog";
 import { prisma } from "@/lib/db";
@@ -17,7 +18,7 @@ export async function GET() {
     throw error;
   }
   const products = await prisma.product.findMany({ orderBy: catalogOrderBy });
-  return NextResponse.json({ products });
+  return NextResponse.json({ products: await accountStockForProducts(products) });
 }
 
 export async function POST(req: NextRequest) {

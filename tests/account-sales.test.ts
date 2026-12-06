@@ -43,6 +43,7 @@ it("closes checkout when the live adapter cannot start a charge", async () => {
 });
 
 it("reserves the last checked account once, returns an unpaid hold, and keeps delivery tied to its order", async () => {
+  vi.stubEnv("AISUBSCR_ENV", "staging");
   const { user, product, account, items } = await fixtures();
   await prisma.aiAccount.create({
     data: {
@@ -82,6 +83,7 @@ it("reserves the last checked account once, returns an unpaid hold, and keeps de
 });
 
 it("invalidates a checkout quote when the delivery promise changes", async () => {
+  vi.stubEnv("AISUBSCR_ENV", "staging");
   const { user, product, account, items } = await fixtures();
   const cartKey = checkoutCartKey([{ ...items[0], unitPriceCents: product.priceCents, offerVersion: offerVersion(product) }]);
   await prisma.product.update({ where: { id: product.id }, data: { deliveryMinutes: 90 } });
@@ -91,6 +93,7 @@ it("invalidates a checkout quote when the delivery promise changes", async () =>
 });
 
 it("keeps mock callbacks away from live orders and notices tied to their original order", async () => {
+  vi.stubEnv("AISUBSCR_ENV", "staging");
   const { user, items } = await fixtures();
   const demo = await createOrderFromItems(user.id, items);
   const notice = {
@@ -104,4 +107,17 @@ it("keeps mock callbacks away from live orders and notices tied to their origina
   expect(await confirmOrderPayment({ ...notice, orderNo: live.orderNo })).toMatchObject({ ok: false, reason: "STATE" });
   expect(await confirmOrderPayment({ ...notice, orderNo: live.orderNo, providerEventId: "new-" + demo.id })).toMatchObject({ ok: false, reason: "STATE" });
   expect(await prisma.order.findUnique({ where: { id: live.id } })).toMatchObject({ status: "PENDING" });
+});
+
+it("keeps production demo orders from taking an available account", async () => {
+  vi.stubEnv("AISUBSCR_ENV", "");
+  vi.stubEnv("AISUBSCR_SALES_MODE", "demo");
+  const { user, product, items, account } = await fixtures();
+  expect(checkoutMethods()).toEqual(["MOCK"]);
+  await expect(createOrderFromItems(user.id, items)).rejects.toThrow("CHECKOUT_PAUSED");
+  expect(await prisma.order.count({ where: { userId: user.id } })).toBe(0);
+  expect(await prisma.aiAccount.findUnique({ where: { id: account.id } })).toMatchObject({
+    orderItemId: null, stockStatus: "IN_STOCK",
+  });
+  expect((await accountStockForProducts([product]))[0].stock).toBe(1);
 });

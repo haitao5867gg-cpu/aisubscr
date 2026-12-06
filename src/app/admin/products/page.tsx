@@ -11,8 +11,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminProductsPage() {
   const zh = getDict(await getLocale());
-  const products = await prisma.product.findMany({ orderBy: catalogOrderBy });
-  const quantities = new Map((await accountStockForProducts(products)).map((product) => [product.id, product.stock]));
+  const products = await accountStockForProducts(await prisma.product.findMany({ orderBy: catalogOrderBy }));
   return (
     <div className="stack">
       <h1 className="page-title">{zh.admin.products}</h1>
@@ -24,8 +23,8 @@ export default async function AdminProductsPage() {
             <strong>{product.name}</strong>
             <span className="muted">
               {formatRmb(product.priceCents)} · {product.active ? zh.admin.listed : zh.admin.unlisted}
-              {quantities.get(product.id) === null ? "" : ` · ${zh.admin.stock} ${quantities.get(product.id)}`}
-              {isLowStock({ ...product, stock: quantities.get(product.id) ?? null }) ? ` · ${zh.admin.lowStock}` : ""}
+              {product.stock === null ? "" : ` · ${zh.admin.stock} ${product.stock}`}
+              {isLowStock(product) ? ` · ${zh.admin.lowStock}` : ""}
               {` · ${zh.admin.sortOrder} ${product.sortOrder}`}
             </span>
           </summary>
