@@ -681,6 +681,7 @@ export const en: Dict = {
     userRoles: { USER: "Regular user", ADMIN: "Administrator" },
     saveRole: "Save role",
     roleSaved: "Role updated",
+    actionRefreshFailed: "The change was saved. Reload to see the latest list.",
     cannotChangeOwnRole: "You cannot change the role of the account you are using",
     enabled: "Active",
     disabled: "Disabled",

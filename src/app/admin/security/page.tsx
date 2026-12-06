@@ -1,17 +1,13 @@
-import { redirect } from "next/navigation";
 import { AdminTotpForm } from "@/components/AdminTotpForm";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
-import { getSession } from "@/lib/session";
-import { adminTotpState } from "@/lib/totp-policy";
+import { getAdminPageContext } from "@/lib/admin-page";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminSecurityPage() {
-  const t = getDict(await getLocale());
-  const session = await getSession();
-  if (!session.isLoggedIn || !session.userId || session.role !== "ADMIN") redirect("/login?next=/admin/security");
-  const state = await adminTotpState(session.userId);
+  const [{ totp: state }, locale] = await Promise.all([getAdminPageContext(), getLocale()]);
+  const t = getDict(locale);
 
   return (
     <div className="stack">

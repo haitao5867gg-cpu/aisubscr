@@ -19,7 +19,11 @@ async function saveAccount(path: string, method: "POST" | "PATCH", body: object,
 
 type StockProduct = { id: string; name: string };
 
-export function AdminAiAccountCreate({ platforms, products }: { platforms: string[]; products: StockProduct[] }) {
+export function AdminAiAccountCreate({ platforms, products, onSaved }: {
+  platforms: string[];
+  products: StockProduct[];
+  onSaved: () => Promise<void>;
+}) {
   const t = useDict();
   const messages = t.admin.aiAccounts;
   const ready = useClientReady();
@@ -29,6 +33,7 @@ export function AdminAiAccountCreate({ platforms, products }: { platforms: strin
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!ready || busy) return;
     setBusy(true);
     setError("");
     setSaved(false);
@@ -42,7 +47,7 @@ export function AdminAiAccountCreate({ platforms, products }: { platforms: strin
       }, t.admin.actionFailed);
       form.reset();
       setSaved(true);
-      window.location.reload();
+      await onSaved().catch(() => setError(t.admin.actionRefreshFailed));
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : t.common.requestFailed);
     } finally {
@@ -90,7 +95,11 @@ type AccountStatus = {
   allocated: boolean;
 };
 
-export function AdminAiAccountActions({ account, products }: { account: AccountStatus; products: StockProduct[] }) {
+export function AdminAiAccountActions({ account, products, onSaved }: {
+  account: AccountStatus;
+  products: StockProduct[];
+  onSaved: () => Promise<void>;
+}) {
   const t = useDict();
   const messages = t.admin.aiAccounts;
   const ready = useClientReady();
@@ -100,6 +109,7 @@ export function AdminAiAccountActions({ account, products }: { account: AccountS
   const [saved, setSaved] = useState(false);
 
   async function update(change: { stockStatus: AiAccountStockStatus } | { checkStatus: AiAccountCheckStatus } | { productId: string | null }) {
+    if (!ready || busy) return;
     setBusy(true);
     setError("");
     setSaved(false);
@@ -107,7 +117,7 @@ export function AdminAiAccountActions({ account, products }: { account: AccountS
       await saveAccount("/api/admin/ai-accounts/" + account.id, "PATCH", change, t.admin.actionFailed);
       setDraft(null);
       setSaved(true);
-      window.location.reload();
+      await onSaved().catch(() => setError(t.admin.actionRefreshFailed));
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : t.common.requestFailed);
     } finally {
@@ -121,7 +131,7 @@ export function AdminAiAccountActions({ account, products }: { account: AccountS
     <div className="ai-account-actions">
       {inStock && (
         <form
-          className="ai-account-check"
+          className="ai-account-check" method="post"
           onSubmit={(event) => {
             event.preventDefault();
             void update({ checkStatus: draft ?? account.checkStatus });
@@ -147,7 +157,7 @@ export function AdminAiAccountActions({ account, products }: { account: AccountS
         }}>
           <label className="label">
             {messages.linkedProduct}
-            <select className="input" name="productId" defaultValue={account.productId ?? ""}>
+            <select key={account.productId ?? ""} className="input" name="productId" defaultValue={account.productId ?? ""}>
               <option value="">{messages.noProduct}</option>
               {products.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}
             </select>

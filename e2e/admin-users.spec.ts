@@ -16,6 +16,7 @@ test("an administrator promotes and demotes another user from the account detail
   await expect(page).toHaveURL((url) => url.pathname === "/admin/users");
   await page.goto(`/admin/users?q=${encodeURIComponent(email)}`);
   await page.getByRole("link", { name: email }).click();
+  await expect(page.locator('main .side-nav [aria-current="page"]')).toHaveAttribute("href", "/admin/users");
 
   const role = page.getByLabel("角色", { exact: true });
   const save = page.getByRole("button", { name: "保存角色" });
@@ -31,4 +32,8 @@ test("an administrator promotes and demotes another user from the account detail
   await save.click();
   await expect(page.locator(".page-desc")).toContainText("角色 普通用户");
   await expect(save).toBeDisabled();
+
+  await page.getByRole("link", { name: "返回", exact: true }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/admin/users" && url.searchParams.get("q") === email);
+  await expect(page.getByLabel("搜索邮箱或昵称")).toHaveValue(email);
 });

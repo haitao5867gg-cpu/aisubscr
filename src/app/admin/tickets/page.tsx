@@ -1,9 +1,9 @@
 import { prisma } from "@/lib/db";
+import { requireAdminPage } from "@/lib/admin-page";
 import { adminTicketWhere, readTicketFilters } from "@/lib/admin-tickets";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
-import { getSession } from "@/lib/session";
 import { TICKET_CATEGORIES, TICKET_STATUSES } from "@/lib/tickets";
 
 export const dynamic = "force-dynamic";
@@ -13,8 +13,8 @@ export default async function AdminTicketsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const session = await requireAdminPage();
   const zh = getDict(await getLocale());
-  const session = await getSession();
   const filters = readTicketFilters(await searchParams, session.userId);
   const tickets = await prisma.ticket.findMany({
     where: adminTicketWhere(filters),

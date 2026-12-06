@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-page";
 import { AdminCouponForm } from "@/components/AdminCouponForm";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
@@ -6,6 +7,7 @@ import { prisma } from "@/lib/db";
 export const dynamic = "force-dynamic";
 
 export default async function AdminCouponsPage() {
+  await requireAdminPage();
   const t = getDict(await getLocale());
   const coupons = await prisma.coupon.findMany({ orderBy: { createdAt: "desc" } });
   return (

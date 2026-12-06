@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-page";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { formatRmb } from "@/lib/money";
@@ -15,6 +16,7 @@ export default async function AdminOrdersPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requireAdminPage();
   const locale = await getLocale();
   const zh = getDict(locale);
   const filters = readOrderFilters(await searchParams);

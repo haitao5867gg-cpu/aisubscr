@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-page";
 import { prisma } from "@/lib/db";
 import { formatShanghai } from "@/lib/admin-stats";
 import { getDict } from "@/i18n";
@@ -15,6 +16,7 @@ function pretty(json: string | null) {
 }
 
 export default async function AdminAuditPage() {
+  await requireAdminPage();
   const locale = await getLocale();
   const zh = getDict(locale);
   const logs = await prisma.auditLog.findMany({

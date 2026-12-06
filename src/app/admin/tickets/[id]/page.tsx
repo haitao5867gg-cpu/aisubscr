@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-page";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminTicketControls } from "@/components/AdminTicketControls";
@@ -12,6 +13,7 @@ import { presentAttachment } from "@/lib/tickets";
 export const dynamic = "force-dynamic";
 
 export default async function AdminTicketPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireAdminPage();
   const t = getDict(await getLocale());
   const { id } = await params;
   const [ticket, admins] = await Promise.all([

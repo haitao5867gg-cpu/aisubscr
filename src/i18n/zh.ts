@@ -679,6 +679,7 @@ export const zh = {
     userRoles: { USER: "普通用户", ADMIN: "管理员" },
     saveRole: "保存角色",
     roleSaved: "角色已更新",
+    actionRefreshFailed: "操作已完成。刷新页面可查看最新列表。",
     cannotChangeOwnRole: "不能修改当前登录账号的角色",
     enabled: "正常",
     disabled: "已停用",

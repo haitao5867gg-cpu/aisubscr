@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-page";
 import Link from "next/link";
 import { analyticsSummary } from "@/lib/analytics";
 import { getDict } from "@/i18n";
@@ -10,6 +11,7 @@ export default async function AdminAnalyticsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  await requireAdminPage();
   const t = getDict(await getLocale());
   const params = await searchParams;
   const raw = Array.isArray(params.range) ? params.range[0] : params.range;
