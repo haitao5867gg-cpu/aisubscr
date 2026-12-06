@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { refreshAdminList } from "@/app/admin/actions";
 import { useDict } from "@/components/LocaleProvider";
 import { useClientReady } from "./useClientReady";
 import type { AiAccountCheckStatus, AiAccountStockStatus } from "@/lib/ai-accounts";
@@ -24,7 +24,6 @@ export function AdminAiAccountCreate({ platforms, products }: { platforms: strin
   const t = useDict();
   const messages = t.admin.aiAccounts;
   const ready = useClientReady();
-  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
@@ -45,7 +44,7 @@ export function AdminAiAccountCreate({ platforms, products }: { platforms: strin
       }, t.admin.actionFailed);
       form.reset();
       setSaved(true);
-      router.refresh();
+      await refreshAdminList("/admin/ai-accounts").catch(() => setError(t.admin.actionRefreshFailed));
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : t.common.requestFailed);
     } finally {
@@ -97,7 +96,6 @@ export function AdminAiAccountActions({ account, products }: { account: AccountS
   const t = useDict();
   const messages = t.admin.aiAccounts;
   const ready = useClientReady();
-  const router = useRouter();
   const [draft, setDraft] = useState<AiAccountCheckStatus | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -112,7 +110,7 @@ export function AdminAiAccountActions({ account, products }: { account: AccountS
       await saveAccount("/api/admin/ai-accounts/" + account.id, "PATCH", change, t.admin.actionFailed);
       setDraft(null);
       setSaved(true);
-      router.refresh();
+      await refreshAdminList("/admin/ai-accounts").catch(() => setError(t.admin.actionRefreshFailed));
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : t.common.requestFailed);
     } finally {
