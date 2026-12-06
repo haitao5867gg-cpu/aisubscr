@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { requireAdminPage } from "@/lib/admin-page";
 import { formatRmb } from "@/lib/money";
 import { formatShanghai } from "@/lib/admin-stats";
-import { getSession } from "@/lib/session";
+import { listHref, type ListSearchParams } from "@/lib/list-page";
 import { AdminUserActions } from "@/components/AdminUserActions";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getDict } from "@/i18n";
@@ -11,10 +12,16 @@ import { getLocale } from "@/i18n/server";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminUserDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const locale = await getLocale();
+export default async function AdminUserDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Pick<ListSearchParams, "q">>;
+}) {
+  const session = await requireAdminPage();
+  const [locale, { id }, { q }] = await Promise.all([getLocale(), params, searchParams]);
   const zh = getDict(locale);
-  const { id } = await params;
   const user = await prisma.user.findUnique({
     where: { id },
     include: {
@@ -25,8 +32,7 @@ export default async function AdminUserDetailPage({ params }: { params: Promise<
     },
   });
   if (!user) notFound();
-  const session = await getSession();
-  const canChangeRole = session.role === "ADMIN" && Boolean(session.userId) && session.userId !== user.id;
+  const canChangeRole = session.userId !== user.id;
   const roleLabel = user.role === "ADMIN" ? zh.admin.userRoles.ADMIN : zh.admin.userRoles.USER;
 
   return (
@@ -59,7 +65,7 @@ export default async function AdminUserDetailPage({ params }: { params: Promise<
           </div>
         )}
       </section>
-      <Link href="/admin/users" className="btn btn-secondary">{zh.common.back}</Link>
+      <Link href={listHref("/admin/users", typeof q === "string" ? q.trim() : "", "")} className="btn btn-secondary">{zh.common.back}</Link>
     </div>
   );
 }

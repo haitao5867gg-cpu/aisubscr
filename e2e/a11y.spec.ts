@@ -32,6 +32,7 @@ const adminPages = [
   "/admin/analytics",
   "/admin/orders",
   "/admin/products",
+  "/admin/ai-accounts",
   "/admin/users",
   "/admin/audit",
   "/admin/tickets",

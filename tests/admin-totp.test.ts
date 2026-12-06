@@ -5,6 +5,7 @@ import { POST as setupTotp } from "@/app/api/admin/totp/setup/route";
 import { GET as listProducts } from "@/app/api/admin/products/route";
 import { POST as login } from "@/app/api/auth/login/route";
 import { GET as me } from "@/app/api/auth/me/route";
+import { getAdminPageContext, requireAdminPage } from "@/lib/admin-page";
 import { consumeSecondFactor } from "@/lib/admin-totp";
 import { hashPassword } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -108,7 +109,7 @@ describe("admin TOTP", () => {
     expect(locked.headers.get("retry-after")).toBeTruthy();
   });
 
-  it("blocks other admin APIs until enrollment when 2FA is mandatory", async () => {
+  it("requires enrollment before admin pages and APIs when 2FA is mandatory", async () => {
     const ip = nextIp();
     const email = `totp-required-${Date.now()}@example.com`;
     await admin(email);
@@ -122,6 +123,8 @@ describe("admin TOTP", () => {
       const blocked = await listProducts();
       expect(blocked.status).toBe(403);
       expect((await blocked.json()).code).toBe("TOTP_ENROLLMENT_REQUIRED");
+      expect((await getAdminPageContext()).totp).toMatchObject({ required: true, blocked: true });
+      await expect(requireAdminPage()).rejects.toMatchObject({ digest: expect.stringContaining("/admin/security") });
       expect((await setupTotp()).status).toBe(200);
     } finally {
       await prisma.siteSetting.updateMany({ where: { id: "default" }, data: { adminTotpRequired: false } });

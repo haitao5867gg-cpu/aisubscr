@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-page";
 import { accountStockForProducts } from "@/lib/account-stock";
 import { prisma } from "@/lib/db";
 import { formatRmb } from "@/lib/money";
@@ -10,6 +11,7 @@ import { getLocale } from "@/i18n/server";
 export const dynamic = "force-dynamic";
 
 export default async function AdminProductsPage() {
+  await requireAdminPage();
   const zh = getDict(await getLocale());
   const products = await accountStockForProducts(await prisma.product.findMany({ orderBy: catalogOrderBy }));
   return (

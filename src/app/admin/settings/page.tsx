@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-page";
 import { prisma } from "@/lib/db";
 import { AdminSettingsForm } from "@/components/AdminSettingsForm";
 import { getDict } from "@/i18n";
@@ -6,6 +7,7 @@ import { getLocale } from "@/i18n/server";
 export const dynamic = "force-dynamic";
 
 export default async function AdminSettingsPage() {
+  await requireAdminPage();
   const zh = getDict(await getLocale());
   let settings = await prisma.siteSetting.findUnique({ where: { id: "default" } });
   if (!settings) settings = await prisma.siteSetting.create({ data: { id: "default" } });

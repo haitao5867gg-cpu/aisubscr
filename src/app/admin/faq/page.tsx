@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-page";
 import { AdminFaqForm } from "@/components/AdminFaqForm";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
@@ -6,6 +7,7 @@ import { prisma } from "@/lib/db";
 export const dynamic = "force-dynamic";
 
 export default async function AdminFaqPage() {
+  await requireAdminPage();
   const t = getDict(await getLocale());
   const entries = await prisma.faqEntry.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] });
   return (

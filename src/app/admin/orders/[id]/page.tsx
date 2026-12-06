@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
+import { requireAdminPage } from "@/lib/admin-page";
 import { prisma } from "@/lib/db";
 import { formatRmb } from "@/lib/money";
 import { formatShanghai } from "@/lib/admin-stats";
@@ -8,7 +9,6 @@ import { AdminDeliveryForm } from "@/components/AdminDeliveryForm";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
-import { requireAdmin } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -22,19 +22,10 @@ function pretty(json: string | null) {
 }
 
 export default async function AdminOrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireAdminPage();
   const locale = await getLocale();
   const zh = getDict(locale);
   const { id } = await params;
-  try {
-    await requireAdmin();
-  } catch (error) {
-    if (error instanceof Error) {
-      if (error.message === "UNAUTHORIZED") redirect("/login?next=/admin");
-      if (error.message === "FORBIDDEN") redirect("/");
-      if (error.message === "TOTP_ENROLLMENT_REQUIRED") redirect("/admin/security");
-    }
-    throw error;
-  }
   const order = await prisma.order.findUnique({
     where: { id },
     include: { user: { select: { id: true, email: true, name: true } }, items: { include: { aiAccounts: { select: { id: true, platform: true, accountRef: true, checkStatus: true } } } }, delivery: true },

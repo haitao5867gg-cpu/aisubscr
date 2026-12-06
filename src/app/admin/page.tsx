@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-page";
 import Link from "next/link";
 import { accountStockForProducts } from "@/lib/account-stock";
 import { prisma } from "@/lib/db";
@@ -25,6 +26,7 @@ function fill(template: string, values: Record<string, string>) {
 }
 
 export default async function AdminHome({ searchParams }: { searchParams: Promise<{ mode?: string }> }) {
+  await requireAdminPage();
   const locale = await getLocale();
   const zh = getDict(locale);
   const since = shanghaiWindowStart(30);

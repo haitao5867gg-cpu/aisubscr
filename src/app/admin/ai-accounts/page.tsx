@@ -1,14 +1,13 @@
 import type { Prisma } from "@prisma/client";
-import { redirect } from "next/navigation";
 import { AdminAiAccountActions, AdminAiAccountCreate } from "@/components/AdminAiAccountControls";
 import { PaginationControls } from "@/components/PaginationControls";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
+import { requireAdminPage } from "@/lib/admin-page";
 import { formatShanghai } from "@/lib/admin-stats";
 import { aiAccountCheckStatus, aiAccountStockStatus, aiPlatformKey } from "@/lib/ai-accounts";
 import { prisma } from "@/lib/db";
 import { parseListPage } from "@/lib/list-page";
-import { requireAdmin } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
@@ -29,16 +28,7 @@ export default async function AdminAiAccountsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  try {
-    await requireAdmin();
-  } catch (error) {
-    if (error instanceof Error) {
-      if (error.message === "UNAUTHORIZED") redirect("/login?next=/admin/ai-accounts");
-      if (error.message === "FORBIDDEN") redirect("/");
-      if (error.message === "TOTP_ENROLLMENT_REQUIRED") redirect("/admin/security");
-    }
-    throw error;
-  }
+  await requireAdminPage();
 
   const [locale, params] = await Promise.all([getLocale(), searchParams]);
   const t = getDict(locale);

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { prisma } from "@/lib/db";
+import { requireAdminPage } from "@/lib/admin-page";
 import { formatShanghai } from "@/lib/admin-stats";
+import { listHref, type ListSearchParams } from "@/lib/list-page";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
 
@@ -9,11 +11,13 @@ export const dynamic = "force-dynamic";
 export default async function AdminUsersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<Pick<ListSearchParams, "q">>;
 }) {
+  await requireAdminPage();
   const locale = await getLocale();
   const zh = getDict(locale);
-  const q = (await searchParams).q?.trim() ?? "";
+  const query = (await searchParams).q;
+  const q = typeof query === "string" ? query.trim() : "";
   const users = await prisma.user.findMany({
     where: q
       ? { OR: [{ email: { contains: q.toLowerCase() } }, { name: { contains: q } }] }
@@ -37,7 +41,7 @@ export default async function AdminUsersPage({
       {users.length > 0 && (
         <div className="card">
           {users.map((user) => (
-            <Link key={user.id} href={`/admin/users/${user.id}`} className="ledger-row">
+            <Link key={user.id} href={listHref(`/admin/users/${user.id}`, q, "")} className="ledger-row">
               <strong>{user.email}</strong>
               <span className="muted">
                 {user.name || "—"} · {user.role === "ADMIN" ? zh.admin.userRoles.ADMIN : zh.admin.userRoles.USER} · {formatShanghai(user.createdAt, locale)}
