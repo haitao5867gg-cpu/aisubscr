@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { refreshAdminList } from "@/app/admin/actions";
+import { refreshAiAccountInventory } from "@/app/admin/actions";
 import { useDict } from "@/components/LocaleProvider";
 import { useClientReady } from "./useClientReady";
 import type { AiAccountCheckStatus, AiAccountStockStatus } from "@/lib/ai-accounts";
@@ -44,7 +44,7 @@ export function AdminAiAccountCreate({ platforms, products }: { platforms: strin
       }, t.admin.actionFailed);
       form.reset();
       setSaved(true);
-      await refreshAdminList("/admin/ai-accounts").catch(() => setError(t.admin.actionRefreshFailed));
+      await refreshAiAccountInventory().catch(() => setError(t.admin.actionRefreshFailed));
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : t.common.requestFailed);
     } finally {
@@ -110,7 +110,7 @@ export function AdminAiAccountActions({ account, products }: { account: AccountS
       await saveAccount("/api/admin/ai-accounts/" + account.id, "PATCH", change, t.admin.actionFailed);
       setDraft(null);
       setSaved(true);
-      await refreshAdminList("/admin/ai-accounts").catch(() => setError(t.admin.actionRefreshFailed));
+      await refreshAiAccountInventory().catch(() => setError(t.admin.actionRefreshFailed));
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : t.common.requestFailed);
     } finally {

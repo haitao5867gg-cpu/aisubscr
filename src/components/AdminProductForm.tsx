@@ -2,12 +2,11 @@
 
 import { useState, type ChangeEvent } from "react";
 import Link from "next/link";
-import { refreshAdminList } from "@/app/admin/actions";
 import { useDict } from "@/components/LocaleProvider";
 import type { ProductField, ProductFieldErrors } from "@/lib/product-input";
 import { uploadAdminImage } from "@/lib/upload-client";
 
-type ProductSeed = {
+export type ProductSeed = {
   id: string;
   name: string;
   description: string;
@@ -24,7 +23,7 @@ type ProductSeed = {
   sortOrder: number;
 };
 
-export function AdminProductForm({ product }: { product?: ProductSeed }) {
+export function AdminProductForm({ product, onSaved }: { product?: ProductSeed; onSaved: () => Promise<void> }) {
   const zh = useDict();
   const prefix = product?.id ?? "new";
   const [name, setName] = useState(product?.name ?? "");
@@ -169,7 +168,7 @@ export function AdminProductForm({ product }: { product?: ProductSeed }) {
             setActive(true);
           }
           setMessage(zh.common.saved);
-          await refreshAdminList("/admin/products").catch(() => setError(zh.admin.actionRefreshFailed));
+          await onSaved().catch(() => setError(zh.admin.actionRefreshFailed));
         } catch {
           setError(zh.common.requestFailed);
         } finally {
@@ -305,8 +304,9 @@ export function AdminProductForm({ product }: { product?: ProductSeed }) {
                   setError(typeof data.error === "string" && data.error ? data.error : zh.admin.actionFailed);
                   return;
                 }
+                if (data.hidden) setActive(false);
                 setMessage(data.hidden ? zh.admin.hiddenBecauseOrdered : zh.admin.removed);
-                await refreshAdminList("/admin/products").catch(() => setError(zh.admin.actionRefreshFailed));
+                await onSaved().catch(() => setError(zh.admin.actionRefreshFailed));
               } catch {
                 setError(zh.common.requestFailed);
               } finally {
