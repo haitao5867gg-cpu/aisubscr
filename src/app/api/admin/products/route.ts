@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
+import { accountStockForProducts } from "@/lib/account-stock";
 import { actorFrom, writeAudit } from "@/lib/audit";
 import { catalogOrderBy } from "@/lib/catalog";
 import { prisma } from "@/lib/db";
-import { imageFieldRejected, productCreateData, productCreateSchema, productSnapshot } from "@/lib/product-input";
+import { productCreateData, productCreateSchema, productSnapshot, productValidationError } from "@/lib/product-input";
 import { refreshPublic } from "@/lib/public-content";
 import { adminAuthResponse, requireAdmin } from "@/lib/session";
 
@@ -17,7 +18,7 @@ export async function GET() {
     throw error;
   }
   const products = await prisma.product.findMany({ orderBy: catalogOrderBy });
-  return NextResponse.json({ products });
+  return NextResponse.json({ products: await accountStockForProducts(products) });
 }
 
 export async function POST(req: NextRequest) {
@@ -32,10 +33,7 @@ export async function POST(req: NextRequest) {
   }
   const parsed = productCreateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json(
-      { error: imageFieldRejected(parsed.error) ? t.admin.imageInvalid : t.admin.invalidProduct },
-      { status: 400 },
-    );
+    return NextResponse.json(productValidationError(parsed.error, t), { status: 400 });
   }
   const actor = actorFrom(session);
   const product = await prisma.$transaction(async (tx) => {

@@ -21,7 +21,7 @@ export async function POST(_: Request, { params }: { params: Promise<{ id: strin
   if (!["PAID", "COMPLETED"].includes(parent.status)) {
     return NextResponse.json({ error: t.api.renewNotAllowed }, { status: 400 });
   }
-  const subItems = parent.items.filter((i) => i.isSubscription);
+  const subItems = parent.items.filter((i) => i.isSubscription && !i.usesAccountStock);
   if (!subItems.length) {
     return NextResponse.json({ error: t.api.renewNoSubscription }, { status: 400 });
   }
@@ -35,6 +35,8 @@ export async function POST(_: Request, { params }: { params: Promise<{ id: strin
     return NextResponse.json({ order });
   } catch (error) {
     const code = error instanceof Error ? error.message : "";
+    if (code === "CHECKOUT_PAUSED") return NextResponse.json({ error: t.payment.notReady }, { status: 503 });
+    if (code === "OFFER_INCOMPLETE") return NextResponse.json({ error: t.shop.productMissing }, { status: 409 });
     if (code === "OUT_OF_STOCK") return NextResponse.json({ error: t.shop.outOfStock }, { status: 400 });
     if (code === "PRODUCT_NOT_FOUND") return NextResponse.json({ error: t.shop.productMissing }, { status: 400 });
     if (code === "INVALID_ITEMS") return NextResponse.json({ error: t.shop.invalidQuantity }, { status: 400 });

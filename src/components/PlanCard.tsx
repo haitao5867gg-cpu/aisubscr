@@ -15,14 +15,17 @@ function descriptionPreview(description: string) {
 export function PlanCard({
   product,
   t,
+  demo = false,
 }: {
   t: Dict;
+  demo?: boolean;
   product: {
     id: string;
     name: string;
     description: string;
     priceCents: number;
     isSubscription: boolean;
+    usesAccountStock?: boolean;
     stock?: number | null;
     imageUrl?: string | null;
   };
@@ -43,8 +46,9 @@ export function PlanCard({
         <p className="plan-description">{descriptionPreview(product.description)}</p>
         <div className="plan-actions">
           <p className="plan-card-price">
+            {demo && <span>{t.pilot.samplePrice}</span>}
             <strong>{formatRmb(product.priceCents)}</strong>
-            {product.isSubscription && <span>{t.shop.perMonth}</span>}
+            {product.isSubscription && !product.usesAccountStock && <span>{t.shop.perMonth}</span>}
           </p>
           <a
             href={"/products/" + product.id}

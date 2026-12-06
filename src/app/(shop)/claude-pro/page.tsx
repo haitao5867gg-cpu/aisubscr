@@ -4,6 +4,7 @@ import { ShopIcon } from "@/components/ShopIcon";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
 import { pageMeta } from "@/lib/seo";
+import { telegramSupportUrl } from "@/lib/site";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { pilot } = getDict(await getLocale());
@@ -20,9 +21,9 @@ export default async function ClaudeProPilotPage() {
         <h1 className="page-title">{pilot.name}</h1>
         <p className="page-desc">{pilot.homeLead}</p>
         <div className="row pilot-actions">
-          <Link href="/contact" className="btn btn-primary">
+          <a href={telegramSupportUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary">
             <ShopIcon name="chat" />{pilot.consult}
-          </Link>
+          </a>
           <Link href="/products" className="btn btn-secondary">{pilot.sampleOrders}</Link>
         </div>
       </header>

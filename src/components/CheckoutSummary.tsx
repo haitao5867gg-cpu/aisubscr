@@ -13,11 +13,12 @@ type CouponResult = {
   cartKey: string;
 } & ({ discountCents: number } | { error: string });
 
-export function CheckoutSummary({ subtotalCents, cartKey, loggedIn, demo }: {
+export function CheckoutSummary({ subtotalCents, cartKey, loggedIn, demo, canCheckout }: {
   subtotalCents: number;
   cartKey: string;
   loggedIn: boolean;
   demo: boolean;
+  canCheckout: boolean;
 }) {
   const t = useDict();
   const ready = useClientReady();
@@ -142,7 +143,8 @@ export function CheckoutSummary({ subtotalCents, cartKey, loggedIn, demo }: {
         </strong>
       </div>
       {demo && <div className="alert alert-mock">{t.payment.mockNote}</div>}
-      {loggedIn && (
+      {!canCheckout && <div className="alert alert-warn" role="status">{t.payment.notReady}</div>}
+      {loggedIn && canCheckout && (
         <CheckoutButton
           label={t.shop.placeOrder}
           couponCode={applied?.request.code}

@@ -46,13 +46,22 @@ it("refuses admin lists and mutations to anonymous callers and shoppers", async 
   expect(denied.status).toBe(403);
 });
 
-it("rejects an invalid product and stores a valid one with stock and sort order", async () => {
+it("requires inventory-managed stock for new products and saves the other fields", async () => {
   const ip = nextIp();
   const admin = await signIn("ADMIN", ip);
   const invalid = await createProduct(
     jsonRequest("/api/admin/products", { ip, body: { name: "坏价格", description: "说明", priceCents: 0 } }),
   );
   expect(invalid.status).toBe(400);
+
+  const manualStock = await createProduct(
+    jsonRequest("/api/admin/products", {
+      ip,
+      body: { name: "手填库存", description: "说明", priceCents: 2500, stock: 1, usesAccountStock: false },
+    }),
+  );
+  expect(manualStock.status).toBe(400);
+  expect((await manualStock.json()).error).toContain("AI 账号库");
 
   const created = await createProduct(
     jsonRequest("/api/admin/products", {
@@ -61,7 +70,6 @@ it("rejects an invalid product and stores a valid one with stock and sort order"
         name: "限量方案",
         description: "仅用于测试库存，不含账号交付。",
         priceCents: 2500,
-        stock: 1,
         sortOrder: 4,
         active: true,
         imageUrl: "/images/plan.png",
@@ -70,7 +78,7 @@ it("rejects an invalid product and stores a valid one with stock and sort order"
   );
   expect(created.status).toBe(200);
   const { product } = await created.json();
-  expect(product).toMatchObject({ stock: 1, sortOrder: 4, imageUrl: "/images/plan.png", lowStockThreshold: 5 });
+  expect(product).toMatchObject({ usesAccountStock: true, stock: 0, sortOrder: 4, imageUrl: "/images/plan.png", lowStockThreshold: 5 });
 
   const remoteImage = await createProduct(
     jsonRequest("/api/admin/products", {

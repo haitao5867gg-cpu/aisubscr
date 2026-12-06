@@ -8,7 +8,9 @@ import { ShopIcon } from "@/components/ShopIcon";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
 import { inStock } from "@/lib/catalog";
-import { checkoutMethods } from "@/lib/payments";
+import { OfferDetails } from "@/components/OfferDetails";
+import { checkoutOfferAllowed } from "@/lib/offer-terms";
+import { checkoutMethods, salesMode } from "@/lib/payments";
 import { getActiveProduct, getPublicSettings } from "@/lib/public-content";
 import { pageMeta, productJsonLd } from "@/lib/seo";
 import { getSession } from "@/lib/session";
@@ -33,7 +35,9 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
   ]);
   if (!product) notFound();
   const available = inStock(product);
-  const demo = checkoutMethods().includes("MOCK");
+  const methods = checkoutMethods();
+  const demo = methods.includes("MOCK");
+  const canCheckout = methods.length > 0 && checkoutOfferAllowed(product, salesMode());
 
   return (
     <div>
@@ -45,7 +49,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
           priceCents: product.priceCents,
           url: siteUrl() + "/products/" + product.id,
           image: product.imageUrl,
-          inStock: available,
+          inStock: available && canCheckout && !demo,
           brand: settings?.siteName || t.siteName,
         })}
       />
@@ -70,15 +74,18 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
         <PurchasePanel
           productId={product.id}
           priceCents={product.priceCents}
-          isSubscription={product.isSubscription}
+          isSubscription={product.isSubscription && !product.usesAccountStock}
           loggedIn={Boolean(session.isLoggedIn)}
           inStock={available}
+          stock={product.stock}
+          canCheckout={canCheckout}
           demo={demo}
         />
         <div className="detail-main stack">
           <section className="card detail-product-copy">
             <h2>{t.storefront.productInfo}</h2>
             <p>{product.description}</p>
+            <OfferDetails terms={product} t={t} />
           </section>
           <div className="card detail-service">
             <span className="service-icon"><ShopIcon name="help" /></span>

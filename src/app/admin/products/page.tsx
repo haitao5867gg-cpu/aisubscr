@@ -1,3 +1,4 @@
+import { accountStockForProducts } from "@/lib/account-stock";
 import { prisma } from "@/lib/db";
 import { formatRmb } from "@/lib/money";
 import { isLowStock } from "@/lib/admin-stats";
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminProductsPage() {
   const zh = getDict(await getLocale());
-  const products = await prisma.product.findMany({ orderBy: catalogOrderBy });
+  const products = await accountStockForProducts(await prisma.product.findMany({ orderBy: catalogOrderBy }));
   return (
     <div className="stack">
       <h1 className="page-title">{zh.admin.products}</h1>

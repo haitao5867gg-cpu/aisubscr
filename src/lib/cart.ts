@@ -1,5 +1,8 @@
+import { accountStockForProducts } from "./account-stock";
 import type { CheckoutLine } from "./checkout";
 import { prisma } from "./db";
+import { checkoutOfferAllowed, offerTerms, offerVersion } from "./offer-terms";
+import { salesMode } from "./payments";
 
 export async function readCart(cart: { productId: string; quantity: number }[]) {
   const products = cart.length
@@ -7,7 +10,10 @@ export async function readCart(cart: { productId: string; quantity: number }[]) 
       where: { id: { in: cart.map((item) => item.productId) }, active: true },
     })
     : [];
-  const productMap = new Map(products.map((product) => [product.id, product]));
+  const mode = salesMode();
+  const offers = products.filter((product) => checkoutOfferAllowed(product, mode));
+  const ready = await accountStockForProducts(offers);
+  const productMap = new Map(ready.map((product) => [product.id, product]));
   const items = cart.flatMap(({ productId, quantity }) => {
     const product = productMap.get(productId);
     return product ? [{ product, quantity, lineCents: product.priceCents * quantity }] : [];
@@ -18,6 +24,9 @@ export async function readCart(cart: { productId: string; quantity: number }[]) 
     quantity,
     unitPriceCents: product.priceCents,
     isSubscription: product.isSubscription,
+    usesAccountStock: product.usesAccountStock,
+    offerVersion: offerVersion(product),
+    ...offerTerms(product),
   }));
   return { items, lines, totalCents: items.reduce((sum, item) => sum + item.lineCents, 0) };
 }

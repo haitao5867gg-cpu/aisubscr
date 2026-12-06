@@ -16,6 +16,7 @@ function filled(name: string) {
  */
 export const alipayProvider: PaymentProvider = {
   name: "ALIPAY",
+  supportsCheckout: false,
   isConfigured() {
     return REQUIRED.every((name) => filled(name));
   },

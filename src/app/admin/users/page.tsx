@@ -40,7 +40,7 @@ export default async function AdminUsersPage({
             <Link key={user.id} href={`/admin/users/${user.id}`} className="ledger-row">
               <strong>{user.email}</strong>
               <span className="muted">
-                {user.name || "—"} · {user.role} · {formatShanghai(user.createdAt, locale)}
+                {user.name || "—"} · {user.role === "ADMIN" ? zh.admin.userRoles.ADMIN : zh.admin.userRoles.USER} · {formatShanghai(user.createdAt, locale)}
               </span>
               <span />
               <span className={user.disabled ? "badge badge-example" : "badge badge-paid"}>

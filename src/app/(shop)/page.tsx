@@ -93,7 +93,7 @@ export default async function HomePage() {
           <Link href="/products" className="btn btn-secondary">{t.storefront.allProductsLink}</Link>
         </div>
         {products.length ? (
-          <div className="plan-grid">{products.map((product) => <PlanCard key={product.id} product={product} t={t} />)}</div>
+          <div className="plan-grid">{products.map((product) => <PlanCard key={product.id} product={product} t={t} demo={demo} />)}</div>
         ) : (
           <EmptyState title={t.shop.noProducts} />
         )}
