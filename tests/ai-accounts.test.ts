@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { POST as createAccount } from "@/app/api/admin/ai-accounts/route";
+import { GET as listAccounts, POST as createAccount } from "@/app/api/admin/ai-accounts/route";
 import { PATCH as editAccount } from "@/app/api/admin/ai-accounts/[id]/route";
 import { POST as login } from "@/app/api/auth/login/route";
 import { GET as checkQueue } from "@/app/api/integrations/ai-accounts/route";
@@ -44,10 +44,12 @@ function edit(id: string, change: { stockStatus: string } | { checkStatus: strin
 }
 
 it("gates account management behind admin sessions and checking behind a dedicated token", async () => {
+  expect((await listAccounts(jsonRequest(adminPath))).status).toBe(401);
   expect((await createAccount(jsonRequest(adminPath, {
     headers: bearer, body: { platform: "Claude", accountRef: "sample" },
   }))).status).toBe(401);
   await signIn("USER");
+  expect((await listAccounts(jsonRequest(adminPath))).status).toBe(403);
   expect((await createAccount(jsonRequest(adminPath, {
     body: { platform: "Claude", accountRef: "sample" },
   }))).status).toBe(403);
@@ -68,6 +70,11 @@ it("returns only in-stock references, normalizes duplicate identities, and pagin
     body: { platform: " fixture CLAUDE ", accountRef: "OWNER+LOOKUP@example.invalid" },
   }));
   expect(duplicate.status).toBe(409);
+
+  const listed = await listAccounts(jsonRequest(adminPath + "?platform=FIXTURE%20CLAUDE&stock=IN_STOCK"));
+  expect(listed.status).toBe(200);
+  expect(listed.headers.get("cache-control")).toContain("no-store");
+  expect((await listed.json()).accounts.map((account: { id: string }) => account.id).sort()).toEqual([a.id, b.id].sort());
 
   const path = queuePath + "?platform=FIXTURE%20CLAUDE&limit=1";
   const first = await checkQueue(jsonRequest(path, { headers: bearer }));

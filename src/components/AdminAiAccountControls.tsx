@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { refreshAiAccountInventory } from "@/app/admin/actions";
 import { useDict } from "@/components/LocaleProvider";
 import { useClientReady } from "./useClientReady";
 import type { AiAccountCheckStatus, AiAccountStockStatus } from "@/lib/ai-accounts";
@@ -20,7 +19,11 @@ async function saveAccount(path: string, method: "POST" | "PATCH", body: object,
 
 type StockProduct = { id: string; name: string };
 
-export function AdminAiAccountCreate({ platforms, products }: { platforms: string[]; products: StockProduct[] }) {
+export function AdminAiAccountCreate({ platforms, products, onSaved }: {
+  platforms: string[];
+  products: StockProduct[];
+  onSaved: () => Promise<void>;
+}) {
   const t = useDict();
   const messages = t.admin.aiAccounts;
   const ready = useClientReady();
@@ -44,7 +47,7 @@ export function AdminAiAccountCreate({ platforms, products }: { platforms: strin
       }, t.admin.actionFailed);
       form.reset();
       setSaved(true);
-      await refreshAiAccountInventory().catch(() => setError(t.admin.actionRefreshFailed));
+      await onSaved().catch(() => setError(t.admin.actionRefreshFailed));
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : t.common.requestFailed);
     } finally {
@@ -92,7 +95,11 @@ type AccountStatus = {
   allocated: boolean;
 };
 
-export function AdminAiAccountActions({ account, products }: { account: AccountStatus; products: StockProduct[] }) {
+export function AdminAiAccountActions({ account, products, onSaved }: {
+  account: AccountStatus;
+  products: StockProduct[];
+  onSaved: () => Promise<void>;
+}) {
   const t = useDict();
   const messages = t.admin.aiAccounts;
   const ready = useClientReady();
@@ -110,7 +117,7 @@ export function AdminAiAccountActions({ account, products }: { account: AccountS
       await saveAccount("/api/admin/ai-accounts/" + account.id, "PATCH", change, t.admin.actionFailed);
       setDraft(null);
       setSaved(true);
-      await refreshAiAccountInventory().catch(() => setError(t.admin.actionRefreshFailed));
+      await onSaved().catch(() => setError(t.admin.actionRefreshFailed));
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : t.common.requestFailed);
     } finally {
