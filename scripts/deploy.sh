@@ -16,9 +16,8 @@
 # After the build, the release is chowned to the service user so Next can
 # write .next/cache. Symlinks to shared data are not followed.
 #
-# After a healthy switch, only the newest KEEP_RELEASES directories are kept
-# (default 5, or 0 to disable pruning). The current release and the previous
-# target are always retained.
+# After a healthy switch, keep the current release and three earlier releases
+# by default. The rollback target counts toward that history.
 #
 # --rollback points the symlink at the previous release, restarts, and checks
 # /api/health. It does not build, migrate, seed, or delete uploads.
@@ -38,13 +37,15 @@ DB_FILE="${DB_FILE:-$SHARED_DIR/production.db}"
 UPLOADS_DIR="${UPLOADS_DIR:-$SHARED_DIR/uploads}"
 RELEASE_ENV="${RELEASE_ENV:-$SHARED_DIR/release.env}"
 PREVIOUS_FILE="${PREVIOUS_FILE:-$SHARED_DIR/previous-release}"
-KEEP_RELEASES="${KEEP_RELEASES:-5}"
+KEEP_RELEASES="${KEEP_RELEASES:-4}"
 
 ENVIRONMENT="production"
 REPO=""
 REF="HEAD"
 FETCH=1
 ROLLBACK=0
+PRUNE_ONLY=0
+DRY_RUN=0
 VERIFY_STAGING=0
 EXPECTED_ROLLBACK=""
 
@@ -62,6 +63,7 @@ usage() {
   cat <<'EOF'
 Usage: deploy.sh [--environment production|staging] [--ref <git-ref>] [--repo <path>] [--no-fetch] [--verify-staging]
        deploy.sh [--environment production|staging] --rollback
+       deploy.sh [--environment production|staging] --prune-only [--dry-run]
 
 Build a new release, migrate only when needed, switch the current link,
 and roll back if /api/health does not report the expected release.
@@ -71,8 +73,10 @@ Production is the default. Staging uses a separate service and data paths.
 health check restores the release that was current. It does not build, migrate,
 or seed.
 
-KEEP_RELEASES (default 5) is how many release directories to keep. The current
-release and the previous target are never deleted. Set 0 to disable pruning.
+KEEP_RELEASES defaults to 4, including the current release and three earlier
+releases. The previous target counts toward the history. Set 0 to disable pruning.
+--prune-only checks the active release and applies retention without switching it.
+--dry-run lists the release directories that would be removed.
 --expect-rollback <commit> requires the previous release to match that commit.
 
 Does not seed the database and does not delete uploads.
@@ -119,6 +123,14 @@ while [[ $# -gt 0 ]]; do
       ;;
     --rollback)
       ROLLBACK=1
+      shift
+      ;;
+    --prune-only)
+      PRUNE_ONLY=1
+      shift
+      ;;
+    --dry-run)
+      DRY_RUN=1
       shift
       ;;
     --expect-rollback)
@@ -177,6 +189,12 @@ fi
 if [[ "$ROLLBACK" -eq 0 && -n "$EXPECTED_ROLLBACK" ]]; then
   die "--expect-rollback requires --rollback"
 fi
+if [[ "$PRUNE_ONLY" -eq 1 && ( "$ROLLBACK" -eq 1 || "$VERIFY_STAGING" -eq 1 || "$REF" != "HEAD" ) ]]; then
+  die "--prune-only cannot be combined with a release or a rollback"
+fi
+if [[ "$DRY_RUN" -eq 1 && "$PRUNE_ONLY" -eq 0 ]]; then
+  die "--dry-run requires --prune-only"
+fi
 
 if [[ -z "$REPO" ]]; then
   REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -185,7 +203,7 @@ fi
 command -v node >/dev/null 2>&1 || die "node is required"
 command -v curl >/dev/null 2>&1 || die "curl is required"
 command -v flock >/dev/null 2>&1 || die "flock is required"
-if [[ "$ROLLBACK" -eq 0 ]]; then
+if [[ "$ROLLBACK" -eq 0 && "$PRUNE_ONLY" -eq 0 ]]; then
   command -v git >/dev/null 2>&1 || die "git is required"
   command -v npm >/dev/null 2>&1 || die "npm is required"
   git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1 || die "$REPO is not a git repository"
@@ -251,26 +269,51 @@ own_release() {
   "${CHOWN[@]}" -RP -- "${SERVICE_USER}:" "$real"
 }
 
-# Refuse to delete a shared data directory. Only a release folder qualifies,
-# and only when uploads and the database inside it are symlinks.
-safe_rm_release() {
-  local dir="$1" real releases_real
-  [[ -n "$dir" && -d "$dir" ]] || return 0
+release_directory() {
+  local path="$1" parent root
+  [[ -d "$path" && ! -L "$path" && "${path##*/}" =~ ^[0-9a-f]{40}$ ]] || return 1
+  parent="$(readlink -f -- "$(dirname -- "$path")")" || return 1
+  root="$(readlink -f -- "$RELEASES_DIR")" || return 1
+  [[ "$parent" == "$root" ]]
+}
+
+release_can_be_removed() {
+  local dir="$1" real live data_path reference target
+  if ! release_directory "$dir"; then
+    echo "deploy.sh: refusing to remove a path outside the versioned releases: $dir" >&2
+    return 1
+  fi
   real="$(readlink -f -- "$dir")"
-  releases_real="$(readlink -f -- "$RELEASES_DIR")"
-  [[ "$real" == "$releases_real/"* ]] || {
-    echo "deploy.sh: refusing to delete $dir" >&2
-    return 1
-  }
-  if [[ -d "$dir/public/uploads" && ! -L "$dir/public/uploads" ]]; then
-    echo "deploy.sh: refusing to delete $dir because public/uploads is a real directory" >&2
+  live="$(readlink -f -- "$CURRENT_LINK" 2>/dev/null || true)"
+  if [[ "$real" == "$live" ]]; then
+    echo "deploy.sh: keeping the current release: $dir" >&2
     return 1
   fi
-  if [[ -e "$dir/prisma/production.db" && ! -L "$dir/prisma/production.db" ]]; then
-    echo "deploy.sh: refusing to delete $dir because the database is a real file" >&2
+  if [[ -L "$dir/public" || -L "$dir/prisma" ]]; then
+    echo "deploy.sh: keeping $dir because its release directories are symlinks" >&2
     return 1
   fi
-  rm -rf -- "$dir"
+  for data_path in "$dir/.env" "$dir/public/uploads" "$dir/prisma/"*.db "$dir/prisma/"*.db-wal "$dir/prisma/"*.db-shm; do
+    if [[ -e "$data_path" && ! -L "$data_path" ]]; then
+      echo "deploy.sh: keeping $dir because it contains local configuration or data" >&2
+      return 1
+    fi
+  done
+  for reference in /proc/[0-9]*/cwd /proc/[0-9]*/exe; do
+    [[ -L "$reference" ]] || continue
+    target="$(readlink -- "$reference" 2>/dev/null)" || continue
+    if [[ "$target" == "$real" || "$target" == "$real/"* ]]; then
+      echo "deploy.sh: keeping $dir because a process is still using it" >&2
+      return 1
+    fi
+  done
+}
+
+safe_rm_release() {
+  local dir="$1"
+  [[ -n "$dir" && -e "$dir" ]] || return 0
+  release_can_be_removed "$dir" || return 1
+  rm -rf --one-file-system -- "$dir"
 }
 
 rollback() {
@@ -420,13 +463,13 @@ select_previous() {
   fi
   if [[ -n "$recorded" && -d "$recorded" ]]; then
     real="$(readlink -f -- "$recorded")"
-    if [[ "$real" != "$current" ]] && inside_releases "$real" && [[ "$(basename -- "$real")" =~ ^[0-9a-f]{40}$ ]]; then
+    if [[ "$real" != "$current" ]] && release_directory "$real"; then
       printf '%s\n' "$real"
       return 0
     fi
   fi
   for path in "$RELEASES_DIR"/*; do
-    [[ -d "$path" ]] || continue
+    release_directory "$path" || continue
     real="$(readlink -f -- "$path")"
     [[ "$real" == "$current" ]] && continue
     [[ "$(basename -- "$real")" =~ ^[0-9a-f]{40}$ ]] || continue
@@ -469,40 +512,46 @@ perform_rollback() {
   echo "deploy.sh: rolled back to ${sha}"
 }
 
-# Keep the newest KEEP_RELEASES directories. Never delete the current release
-# or the previous target, even when that previous directory is older than the window.
+# Count the current release and the rollback target within the retention limit.
 prune_old_releases() {
-  local keep path real current_real previous_real recorded="" index=0 listed _mtime
-  keep="${KEEP_RELEASES:-5}"
-  [[ "$keep" =~ ^[0-9]+$ ]] || keep=5
+  local keep="$KEEP_RELEASES" path current_real previous_real root remaining mtime skipped=0
+  [[ "$keep" =~ ^[0-9]{1,9}$ ]] || keep=4
+  keep=$((10#$keep))
   [[ "$keep" -gt 0 ]] || return 0
-  current_real="$(readlink -f -- "$release")"
-  previous_real=""
-  if [[ -n "$previous_target" ]]; then
-    previous_real="$(readlink -f -- "$previous_target" 2>/dev/null || true)"
+  current_real="$(readlink -f -- "$CURRENT_LINK" 2>/dev/null || true)"
+  if [[ ! -L "$CURRENT_LINK" ]] || ! release_directory "$current_real"; then
+    echo "deploy.sh: cannot identify a current release for pruning" >&2
+    return 1
   fi
-  if [[ -f "$PREVIOUS_FILE" ]]; then
-    IFS= read -r recorded < "$PREVIOUS_FILE" || recorded=""
-    if [[ -n "$recorded" ]]; then
-      recorded="$(readlink -f -- "$recorded" 2>/dev/null || true)"
+  previous_real="$(select_previous "$current_real" || true)"
+  remaining=$((keep - 1))
+  if [[ -n "$previous_real" && "$remaining" -gt 0 ]]; then
+    remaining=$((remaining - 1))
+  fi
+  root="$(readlink -f -- "$RELEASES_DIR")"
+  while IFS=$'\t' read -r mtime path; do
+    [[ "$path" == "$current_real" || "$path" == "$previous_real" ]] && continue
+    if [[ "$remaining" -gt 0 ]]; then
+      remaining=$((remaining - 1))
+    elif [[ "$DRY_RUN" -eq 1 ]]; then
+      if release_can_be_removed "$path"; then
+        echo "deploy.sh: would prune $path"
+      else
+        skipped=1
+      fi
+    elif safe_rm_release "$path"; then
+      echo "deploy.sh: pruned $path"
+    else
+      skipped=1
     fi
-  fi
-  listed="$(mktemp)"
-  for path in "$RELEASES_DIR"/*; do
-    [[ -d "$path" ]] || continue
-    printf '%s\t%s\n' "$(stat -c '%Y' -- "$path")" "$path" >> "$listed"
-  done
-  while IFS=$'\t' read -r _mtime path; do
-    [[ -n "${path:-}" ]] || continue
-    index=$((index + 1))
-    real="$(readlink -f -- "$path")"
-    [[ "$real" == "$current_real" ]] && continue
-    [[ -n "$previous_real" && "$real" == "$previous_real" ]] && continue
-    [[ -n "$recorded" && "$real" == "$recorded" ]] && continue
-    [[ "$index" -le "$keep" ]] && continue
-    safe_rm_release "$path" || echo "deploy.sh: left $path in place" >&2
-  done < <(sort -nr -- "$listed")
-  rm -f -- "$listed"
+  done < <(
+    for path in "$root"/*; do
+      release_directory "$path" || continue
+      mtime="$(stat -c '%Y' -- "$path")" || continue
+      printf '%s\t%s\n' "$mtime" "$path"
+    done | LC_ALL=C sort -nr
+  )
+  return "$skipped"
 }
 
 mkdir -p -- "$RELEASES_DIR"
@@ -515,6 +564,15 @@ trap on_exit EXIT
 trap 'exit 143' TERM
 trap 'exit 130' INT
 require_unit
+
+if [[ "$PRUNE_ONLY" -eq 1 ]]; then
+  phase="prune"
+  current_target="$(readlink -f -- "$CURRENT_LINK" 2>/dev/null || true)"
+  [[ -L "$CURRENT_LINK" ]] && release_directory "$current_target" || die "current release is missing"
+  wait_healthy "${current_target##*/}" || die "current release failed its health check"
+  prune_old_releases
+  exit 0
+fi
 
 if [[ "$ROLLBACK" -eq 1 ]]; then
   perform_rollback

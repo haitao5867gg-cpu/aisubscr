@@ -17,7 +17,7 @@
 
 - 生产代码回滚走同一个工作流。选择 **rollback**，填入上一版完整提交号并审批。通过 `ssh aisubscr` 执行 `sudo readlink /opt/aisubscr-shared/previous-release` 可查上一版。回滚前会先备份，数据库迁移和已有业务数据保留。
 - 服务器部署失败时查 `sudo journalctl -u aisubscr-cd.service -n 100 --no-pager`。测试发布可在修复后重跑该次 CI；正式发布使用新的工作流请求。若构建或数据库迁移失败，旧版本保留。健康检查失败时切回上一版。
-- 流水线保留历史发布目录用于代码回滚，低于 3 GiB 空间会停止新发布。清理历史版本前先确认保留范围，备份与灾备恢复按 [恢复手册](https://github.com/haitao5867gg-cpu/aisubscr/blob/staging/docs/RECOVERY.md) 执行。
+- 发布通过健康检查后，每套环境保留当前版本和最近三个历史版本，指定回滚版本占一个历史名额。低于 3 GiB 空间会停止新发布。可用 `deploy.sh --environment staging --prune-only --dry-run` 预览测试站的清理范围，正式站使用 `--environment production`。备份与灾备恢复按 [恢复手册](https://github.com/haitao5867gg-cpu/aisubscr/blob/staging/docs/RECOVERY.md) 执行。
 
 ## 发布服务
 
