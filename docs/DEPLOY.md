@@ -139,8 +139,10 @@ sudo bash scripts/deploy.sh --ref origin/main
 | `--repo <path>` | git 检出目录，默认是脚本所在仓库 |
 | `--no-fetch` | 不执行 `git fetch` |
 | `--rollback` | 切回上一版并做健康检查。不构建、不迁移、不 seed |
+| `--prune-only` | 核对当前版本的健康状态后，按保留规则清理历史发布 |
+| `--dry-run` | 与 `--prune-only` 一起使用，预览待清理目录 |
 
-也可以用环境变量改路径：`RELEASES_DIR`、`CURRENT_LINK`、`SHARED_DIR`、`ENV_FILE`、`DB_FILE`、`UPLOADS_DIR`、`SERVICE`、`SERVICE_USER`（默认 `aisubscr`）、`HEALTH_URL`、`KEEP_RELEASES`（默认 `5`）。
+也可以用环境变量改路径：`RELEASES_DIR`、`CURRENT_LINK`、`SHARED_DIR`、`ENV_FILE`、`DB_FILE`、`UPLOADS_DIR`、`SERVICE`、`SERVICE_USER`（默认 `aisubscr`）、`HEALTH_URL`、`KEEP_RELEASES`（默认 `4`）。
 
 脚本一启动就执行 `umask 022`。这台机器上 root 的 umask 是 `0077`，不改的话新目录是 `0700`、文件是 `0600`，服务用户读不到。构建和迁移都结束后、替换符号链接之前，脚本执行 `chown -RP "$SERVICE_USER:"` 把整个发布目录交给服务用户。`-P` 不跟随符号链接，共享的 `.env`、数据库和 `uploads/` 属主不变。回滚时先对上一版做同样的 `chown`，再把符号链接切回去并重启。否则 Next 写 `.next/cache` 会报 `EACCES`。账号必须已存在，名字只能是普通用户名。
 
@@ -156,7 +158,7 @@ The script sets `umask 022` itself because root's umask is `0077`. It chowns the
 6. `chown -RP` 把发布目录交给 `SERVICE_USER`。然后原子替换 `/opt/aisubscr-current`，写入 `release.env` 的 `GIT_COMMIT`，`systemctl restart`。
 7. 最多约 30 秒轮询 `GET /api/health`。`ok` 与 `db` 必须为 `true`，且 `commit` 等于这次的提交号。
 8. 健康检查失败：先 `chown` 上一版，再把符号链接和 `release.env` 改回去并重启。迁移本身不会自动回滚（只加列的迁移旧代码仍能读）。
-9. 成功后只保留最新的 `KEEP_RELEASES` 个发布目录，默认 5 个。当前这次和上一版永远不删，哪怕上一版已经不在这 5 个里面。若某个旧目录里的 `public/uploads` 或数据库是真实文件而不是符号链接，脚本会留下它并打印原因。上一版的路径写在 `/opt/aisubscr-shared/previous-release`。
+9. 成功后默认保留当前版本和最近三个历史版本。指定回滚版本占一个历史名额，路径写在 `/opt/aisubscr-shared/previous-release`。正在使用、含本地配置或数据的目录受保护。将 `KEEP_RELEASES` 设为 `0` 可以关闭清理。
 
 切回上一版：
 
@@ -168,7 +170,7 @@ sudo bash scripts/deploy.sh --rollback
 
 非 root 运行时用 `sudo -n systemctl`，需要免密 sudo。同一时间第二份 `deploy.sh` 会因为锁文件退出。
 
-In English: a successful deploy keeps the newest `KEEP_RELEASES` directories (default 5) and never deletes the current release or the previous target. `deploy.sh --rollback` switches to that previous release, restarts, and health-checks it. If the check fails, the symlink switches back. Rollback does not build, migrate, seed, or delete uploads.
+In English, a successful deploy keeps the current release and three earlier releases by default. The rollback target counts toward that history. `deploy.sh --prune-only --dry-run` previews cleanup after checking the current release. `deploy.sh --rollback` switches to the rollback target, restarts the service, and verifies health. The original release is restored if the health check fails.
 
 构建失败、迁移失败时，若服务曾被停下，脚本会把它拉起来并保持旧的符号链接。回滚路径里同样会先 `chown` 正在恢复的那一版。
 

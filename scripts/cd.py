@@ -2,7 +2,6 @@
 """Pull release approvals from GitHub and deploy through the host's trusted script."""
 
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -149,7 +148,7 @@ def deploy(environment, operation, target):
             raise ReleaseError("Less than 3 GiB available for the new release")
         args += ["--ref", target]
     backup(environment)
-    subprocess.run(args, check=True, env={**os.environ, "KEEP_RELEASES": "0"})
+    subprocess.run(args, check=True)
     if health(environment) != target:
         raise ReleaseError(f"{environment} did not serve {target}")
 
