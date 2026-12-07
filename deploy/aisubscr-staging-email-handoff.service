@@ -1,0 +1,22 @@
+[Unit]
+Description=Advance the AISubScr staging email handoff
+After=network-online.target aisubscr-staging.service
+ConditionPathExists=/etc/aisubscr-staging-email-handoff.env
+ConditionPathExists=/etc/aisubscr-staging-email-handoff.conf
+
+[Service]
+Type=oneshot
+User=aisubscr-staging
+Group=aisubscr-staging
+WorkingDirectory=/opt/aisubscr-staging-current
+EnvironmentFile=/opt/aisubscr-staging-shared/.env
+EnvironmentFile=/etc/aisubscr-staging-email-handoff.conf
+EnvironmentFile=/etc/aisubscr-staging-email-handoff.env
+ExecStart=/usr/bin/env NODE_ENV=production AISUBSCR_ENV=staging DATABASE_URL=file:/opt/aisubscr-staging-shared/staging.db /usr/bin/node --import tsx scripts/advance-email-handoff.ts
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/aisubscr-staging-shared
+InaccessiblePaths=-/opt/aisubscr -/opt/aisubscr-current -/opt/aisubscr-releases -/opt/aisubscr-shared -/etc/aisubscr
+UMask=0077

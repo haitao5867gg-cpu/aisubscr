@@ -29,8 +29,13 @@ export async function reserveAccountStock(
   tx: Prisma.TransactionClient,
   item: { id: string; productId: string; quantity: number },
   now: Date,
+  excludedAccountId?: string,
 ) {
-  const where = { ...availableAccounts(now), productId: item.productId };
+  const where = {
+    ...availableAccounts(now),
+    productId: item.productId,
+    ...(excludedAccountId && { id: { not: excludedAccountId } }),
+  };
   const candidates = await tx.aiAccount.findMany({
     where,
     select: { id: true },

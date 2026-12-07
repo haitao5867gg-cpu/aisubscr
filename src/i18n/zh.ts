@@ -163,6 +163,20 @@ export const zh = {
     statusUnavailable: "暂时无法核对付款结果，请恢复网络后再核对。",
   },
   delivery: {
+    emailHandoff: {
+      title: "邮件交付演练",
+      recipient: "收件邮箱",
+      loginEmail: "Claude 注册邮箱",
+      openClaude: "打开 Claude 官网",
+      status: {
+        PREPARING: "正在准备 Cloudflare 收件验证。",
+        VERIFYING: "请在收件邮箱打开 Cloudflare 的验证邮件。核验后会自动切换转发。",
+        SWITCHING: "收件邮箱已核验，正在确认转发规则。",
+        DELIVERED: "转发已确认。请用下方的注册邮箱登录 Claude，再回到订单页验收。",
+        ATTENTION: "这笔交付需要项目负责人核查。",
+        CONFIRMED: "交付已验收。",
+      },
+    },
     stockUnavailable: "订单预留账号有变动。请核对账号状态，再发布交付。",
     needsHelp: "交付或使用遇到问题",
     manage: "订单交付",

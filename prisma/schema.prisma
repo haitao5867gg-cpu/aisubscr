@@ -121,6 +121,7 @@ model AiAccount {
   orderItem      OrderItem? @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
+  emailHandoff   OrderEmailHandoff?
 
   @@unique([platformKey, accountRefKey])
   @@index([stockStatus, id])
@@ -156,6 +157,7 @@ model Order {
   tickets         Ticket[]
   redemption      CouponRedemption?
   delivery        OrderDelivery?
+  emailHandoff    OrderEmailHandoff?
 
   @@index([userId, createdAt])
   @@index([userId, status, createdAt])
@@ -174,6 +176,21 @@ model OrderDelivery {
   instructions       String?
   confirmedAt        DateTime?
   version            Int       @default(0)
+}
+
+model OrderEmailHandoff {
+  orderId          String    @id
+  order            Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  aiAccountId      String    @unique
+  aiAccount        AiAccount @relation(fields: [aiAccountId], references: [id], onDelete: Restrict)
+  recipient        String
+  destinationId    String?
+  status           String    @default("VERIFYING")
+  switchStartedAt  DateTime?
+  deliveredAt      DateTime?
+  issue            String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 }
 
 /// One row per provider event. Retries of the same event do not pay twice.

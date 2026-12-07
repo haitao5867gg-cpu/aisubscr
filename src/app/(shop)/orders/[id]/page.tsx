@@ -13,12 +13,14 @@ import { TicketForm } from "@/components/TicketForm";
 import { OrderTimeline } from "@/components/OrderTimeline";
 import { OrderSummary } from "@/components/OrderSummary";
 import { OrderDeliveryPanel } from "@/components/OrderDeliveryPanel";
+import { EmailHandoffPanel } from "@/components/EmailHandoffPanel";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
 import { OrderCountdown } from "@/components/OrderCountdown";
 import { expireDueOrders } from "@/lib/order-expiry";
 import { pageMeta } from "@/lib/seo";
 import { paymentMethodsForOrder } from "@/lib/payments";
+import { readEmailHandoff } from "@/lib/email-handoff";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +52,7 @@ export default async function OrderDetailPage({
     include: { items: true, tickets: true, delivery: true },
   });
   if (!order) notFound();
+  const emailHandoff = await readEmailHandoff(order.id, session.userId);
   const methods = paymentMethodsForOrder(order.salesMode);
   const canRenew = ["PAID", "COMPLETED"].includes(order.status) && order.items.some((item) => item.isSubscription && !item.usesAccountStock);
   const renews = renewalDate(order);
@@ -98,14 +101,14 @@ export default async function OrderDetailPage({
               awaitingConfirmation={order.status === "PAYING" && Boolean(order.paymentProvider && order.paymentProvider !== "MOCK")}
             />
           ) : <div className="alert alert-warn" role="status">{zh.payment.notReady}</div>)}
-          <OrderDeliveryPanel
+          {emailHandoff ? <EmailHandoffPanel orderId={order.id} initial={emailHandoff} /> : <OrderDeliveryPanel
             orderId={order.id}
             status={order.status}
             demo={order.paymentProvider === "MOCK"}
             delivery={order.delivery}
             t={zh}
             locale={locale}
-          />
+          />}
           <OrderTimeline status={order.status} />
           {canRenew && <div className="row"><RenewButton orderId={order.id} /></div>}
           {["PAID", "COMPLETED", "REFUNDED"].includes(order.status) && (
