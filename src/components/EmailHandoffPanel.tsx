@@ -2,14 +2,13 @@
 
 import { useEffect, useState } from "react";
 import type { EmailHandoffView } from "@/lib/email-handoff";
-import { DeliveryActions } from "./DeliveryActions";
 import { useDict } from "./LocaleProvider";
 
 export function EmailHandoffPanel({ orderId, initial }: { orderId: string; initial: EmailHandoffView }) {
   const t = useDict();
   const text = t.delivery.emailHandoff;
   const [handoff, setHandoff] = useState(initial);
-  const polling = ["PREPARING", "VERIFYING", "SWITCHING"].includes(handoff.status);
+  const polling = ["PREPARING", "VERIFYING", "SWITCHING", "DELIVERED"].includes(handoff.status);
 
   useEffect(() => {
     if (!polling) return;
@@ -25,7 +24,13 @@ export function EmailHandoffPanel({ orderId, initial }: { orderId: string; initi
         });
         if (response.ok) {
           const current: EmailHandoffView = await response.json();
-          if (active) setHandoff(current);
+          if (active) {
+            if (current.status === "COMPLETED") {
+              window.location.reload();
+              return;
+            }
+            setHandoff(current);
+          }
         }
       } catch {
         // A temporary request error leaves the displayed receipt in place.
@@ -51,9 +56,6 @@ export function EmailHandoffPanel({ orderId, initial }: { orderId: string; initi
       </dl>
       {handoff.loginEmail && (
         <a href="https://claude.ai/" className="text-link" target="_blank" rel="noopener noreferrer">{text.openClaude}</a>
-      )}
-      {handoff.status === "DELIVERED" && handoff.version !== undefined && (
-        <DeliveryActions orderId={orderId} mode="confirm" version={handoff.version} demo={false} />
       )}
     </section>
   );
