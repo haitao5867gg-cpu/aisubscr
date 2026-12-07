@@ -3,7 +3,7 @@ import { sellAccountStock } from "@/lib/account-stock";
 import { prisma } from "@/lib/db";
 import { advanceEmailHandoff, readEmailHandoff } from "@/lib/email-handoff";
 import { emailHandoffConfig } from "@/lib/email-handoff-config";
-import { cloudflareEmailRouting, type EmailRouting } from "@/lib/cloudflare-email-routing";
+import { cloudflareEmailRouting, type EmailRouting, type RoutingDestination } from "@/lib/cloudflare-email-routing";
 import { handleCustomerDelivery } from "@/lib/order-delivery";
 import { createOrderFromItems } from "@/lib/orders";
 import { confirmOrderPayment } from "@/lib/payments/confirm";
@@ -127,7 +127,7 @@ async function alreadyDelivered() {
   const { order, account, config } = fixture;
   await pay(order);
   const now = new Date();
-  const destination = { id: "4".repeat(32), email: config.recipient, verified: now.toISOString() };
+  const destination: RoutingDestination = { id: "4".repeat(32), email: config.recipient, verified: now.toISOString() };
   await prisma.$transaction(async (tx) => {
     await sellAccountStock(tx, order.id, now);
     await tx.orderDelivery.update({
@@ -142,7 +142,7 @@ async function alreadyDelivered() {
   });
   const routing = {
     findOrAddDestination: vi.fn(async () => destination),
-    readDestination: vi.fn(async () => ({ ...destination, verified: destination.verified as string | null })),
+    readDestination: vi.fn(async () => destination),
     readTarget: vi.fn(async () => config.recipient),
     switchToRecipient: vi.fn(async () => {}),
   } satisfies EmailRouting;
