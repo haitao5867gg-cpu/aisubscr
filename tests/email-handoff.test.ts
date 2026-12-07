@@ -3,10 +3,12 @@ import { sellAccountStock } from "@/lib/account-stock";
 import { prisma } from "@/lib/db";
 import { advanceEmailHandoff, readEmailHandoff } from "@/lib/email-handoff";
 import { emailHandoffConfig } from "@/lib/email-handoff-config";
+import { advanceEmailHandoffGuidance } from "@/lib/email-handoff-guidance";
 import { cloudflareEmailRouting, type EmailRouting, type RoutingDestination } from "@/lib/cloudflare-email-routing";
 import { handleCustomerDelivery } from "@/lib/order-delivery";
 import { createOrderFromItems } from "@/lib/orders";
 import { confirmOrderPayment } from "@/lib/payments/confirm";
+import type { GuidanceSendResult } from "@/lib/mail/delivery-guidance";
 
 beforeEach(() => {
   vi.stubEnv("AISUBSCR_ENV", "staging");
@@ -178,6 +180,51 @@ it.each(["address no longer verified", "forwarding changed"])("keeps a delivered
   expect(routing.switchToRecipient).not.toHaveBeenCalled();
   expect(await prisma.order.findUnique({ where: { id: order.id } })).toMatchObject({ status: "PAID" });
   expect(await readEmailHandoff(order.id, buyer.id)).toEqual({ status: "ATTENTION", recipient: config.recipient });
+});
+
+it("sends login instructions to the verified forwarding inbox once, after the order completes", async () => {
+  const { order, config, routing, destination } = await alreadyDelivered();
+  const send = vi.fn(async (): Promise<GuidanceSendResult> => ({ kind: "accepted", messageId: "delivery-notice-fixture" }));
+  expect(await advanceEmailHandoffGuidance(config, routing, send)).toBe("idle");
+  expect(send).not.toHaveBeenCalled();
+  expect(await advanceEmailHandoff(config, routing)).toBe("completed");
+
+  routing.readDestination.mockResolvedValue({ ...destination, verified: null });
+  expect(await advanceEmailHandoffGuidance(config, routing, send)).toBe("awaiting-route");
+  routing.readDestination.mockResolvedValue(destination);
+  routing.readTarget.mockResolvedValue(config.source);
+  expect(await advanceEmailHandoffGuidance(config, routing, send)).toBe("awaiting-route");
+  expect(send).not.toHaveBeenCalled();
+
+  routing.readTarget.mockResolvedValue(config.recipient);
+  expect(await advanceEmailHandoffGuidance(config, routing, send)).toBe("accepted");
+  expect(await advanceEmailHandoffGuidance(config, routing, send)).toBe("idle");
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({
+    to: config.recipient,
+    subject: "你的 Claude 账号已交付",
+    text: expect.stringContaining(config.alias),
+    html: expect.stringContaining("Continue with email"),
+  }));
+  expect(await prisma.orderEmailHandoff.findUnique({ where: { orderId: order.id } })).toMatchObject({
+    guidanceStatus: "ACCEPTED", guidanceMessageId: "delivery-notice-fixture", guidanceAcceptedAt: expect.any(Date),
+  });
+});
+
+it("retries a confirmed throttle but does not repeat a send with an unknown result", async () => {
+  const { order, config, routing } = await alreadyDelivered();
+  expect(await advanceEmailHandoff(config, routing)).toBe("completed");
+  const send = vi.fn(async (): Promise<GuidanceSendResult> => ({ kind: "retry" }));
+  expect(await advanceEmailHandoffGuidance(config, routing, send)).toBe("retry");
+  expect(await advanceEmailHandoffGuidance(config, routing, send)).toBe("idle");
+  await prisma.orderEmailHandoff.update({
+    where: { orderId: order.id }, data: { guidanceAttemptedAt: new Date(Date.now() - 65_000) },
+  });
+  send.mockRejectedValueOnce(new Error("Response interrupted"));
+  expect(await advanceEmailHandoffGuidance(config, routing, send)).toBe("uncertain");
+  expect(await advanceEmailHandoffGuidance(config, routing, send)).toBe("idle");
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(await prisma.order.findUnique({ where: { id: order.id } })).toMatchObject({ status: "COMPLETED" });
 });
 
 it("refuses to update an unexpected routing match", async () => {

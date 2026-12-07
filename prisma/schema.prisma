@@ -189,6 +189,10 @@ model OrderEmailHandoff {
   switchStartedAt  DateTime?
   deliveredAt      DateTime?
   issue            String?
+  guidanceStatus   String    @default("PENDING")
+  guidanceAttemptedAt DateTime?
+  guidanceAcceptedAt DateTime?
+  guidanceMessageId String?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 }
