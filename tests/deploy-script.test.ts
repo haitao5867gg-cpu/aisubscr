@@ -40,7 +40,7 @@ it("sets umask 022 and chowns the release before the symlink moves", () => {
 
 it("keeps a bounded release history and health-checks an explicit rollback", () => {
   const script = readFileSync("scripts/deploy.sh", "utf8");
-  expect(script).toContain('KEEP_RELEASES="${KEEP_RELEASES:-5}"');
+  expect(script).toContain('KEEP_RELEASES="${KEEP_RELEASES:-4}"');
   expect(script).toContain('PREVIOUS_FILE="${PREVIOUS_FILE:-$SHARED_DIR/previous-release}"');
   expect(script).toContain("--rollback");
   expect(script).toContain("perform_rollback");
@@ -55,5 +55,6 @@ it("keeps a bounded release history and health-checks an explicit rollback", () 
   expect(prune).toContain("current_real");
   expect(prune).toContain("previous_real");
   expect(prune).toContain('safe_rm_release "$path"');
-  expect(prune).toContain('[[ "$index" -le "$keep" ]] && continue');
+  expect(prune).toContain("remaining=$((keep - 1))");
+  expect(prune).toContain("remaining=$((remaining - 1))");
 });
