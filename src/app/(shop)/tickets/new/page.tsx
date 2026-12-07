@@ -22,7 +22,6 @@ export default async function NewTicketPage() {
   const orders = await prisma.order.findMany({
     where: { userId: session.userId },
     orderBy: { createdAt: "desc" },
-    take: 50,
     select: { id: true, orderNo: true },
   });
   return (

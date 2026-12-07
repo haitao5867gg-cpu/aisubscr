@@ -6,13 +6,7 @@ import { useClientReady } from "./useClientReady";
 import { TICKET_CATEGORIES, type TicketCategory } from "@/lib/tickets";
 import { TicketAttachmentField, type TicketUpload } from "./TicketAttachmentField";
 
-export function TicketForm({
-  orderId,
-  orders = [],
-}: {
-  orderId?: string;
-  orders?: { id: string; orderNo: string }[];
-}) {
+export function TicketForm({ orders }: { orders: { id: string; orderNo: string }[] }) {
   const t = useDict();
   const ready = useClientReady();
   const errorId = useId();
@@ -20,8 +14,8 @@ export function TicketForm({
   const bodyInput = useRef<HTMLTextAreaElement>(null);
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
-  const [category, setCategory] = useState<TicketCategory>(orderId ? "order" : "other");
-  const [linkedOrder, setLinkedOrder] = useState(orderId ?? "");
+  const [category, setCategory] = useState<TicketCategory>("other");
+  const [linkedOrder, setLinkedOrder] = useState("");
   const [attachments, setAttachments] = useState<TicketUpload[]>([]);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -75,8 +69,7 @@ export function TicketForm({
   }
 
   return (
-    <form method="post" className="card stack form-card" noValidate aria-busy={!ready || busy} onSubmit={submit}>
-      <h2>{t.order.createTicket}</h2>
+    <form method="post" className="card stack form-card" noValidate aria-label={t.ticket.newTicket} aria-busy={!ready || busy} onSubmit={submit}>
       <div>
         <label className="label" htmlFor="ticket-subject">{t.ticket.subject}</label>
         <input
@@ -98,7 +91,7 @@ export function TicketForm({
           {TICKET_CATEGORIES.map((item) => <option key={item} value={item}>{t.ticket.categories[item]}</option>)}
         </select>
       </div>
-      {!orderId && orders.length > 0 && (
+      {orders.length > 0 && (
         <div>
           <label className="label" htmlFor="ticket-order">{t.ticket.order}</label>
           <select id="ticket-order" className="select" value={linkedOrder} onChange={(event) => setLinkedOrder(event.target.value)}>

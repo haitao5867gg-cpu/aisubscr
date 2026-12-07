@@ -89,7 +89,7 @@ export default async function PublicOrderPage({ params }: { params: Promise<{ to
                 </div>
               </div>
             ))}
-            <Link href="/login?next=/orders" className="btn btn-secondary">
+            <Link href="/tickets/new" className="btn btn-secondary">
               {zh.shop.loginForTicket}
             </Link>
           </section>

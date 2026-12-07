@@ -49,7 +49,6 @@ export function OrderDeliveryPanel({ orderId, status, demo, delivery, t, locale 
         </>
       )}
       {(delivery?.estimatedAt || published) && <p className="muted">{t.delivery.timeZone}</p>}
-      <a className="text-link delivery-help" href="#order-support">{t.delivery.help}</a>
     </section>
   );
 }

@@ -9,7 +9,6 @@ import { formatDay, renewalDate } from "@/lib/renewal";
 import { StatusBadge } from "@/components/StatusBadge";
 import { PayPanel } from "@/components/PayPanel";
 import { RenewButton } from "@/components/RenewButton";
-import { TicketForm } from "@/components/TicketForm";
 import { OrderTimeline } from "@/components/OrderTimeline";
 import { OrderSummary } from "@/components/OrderSummary";
 import { OrderDeliveryPanel } from "@/components/OrderDeliveryPanel";
@@ -49,7 +48,7 @@ export default async function OrderDetailPage({
   await expireDueOrders();
   const order = await prisma.order.findFirst({
     where: { id, userId: session.userId },
-    include: { items: true, tickets: true, delivery: true },
+    include: { items: true, delivery: true },
   });
   if (!order) notFound();
   const emailHandoff = await readEmailHandoff(order.id, session.userId);
@@ -111,24 +110,6 @@ export default async function OrderDetailPage({
           />}
           <OrderTimeline status={order.status} />
           {canRenew && <div className="row"><RenewButton orderId={order.id} /></div>}
-          {["PAID", "COMPLETED", "REFUNDED"].includes(order.status) && (
-            <>
-              <a className="text-link" href="#order-support">{zh.delivery.needsHelp}</a>
-              <div id="order-support">
-                <TicketForm orderId={order.id} />
-              </div>
-              {order.tickets.length > 0 && (
-                <div className="stack">
-                  <h2 style={{ margin: 0, fontSize: "1.05rem" }}>{zh.shop.relatedTickets}</h2>
-                  {order.tickets.map((ticket) => (
-                    <Link key={ticket.id} href={`/tickets/${ticket.id}`} className="card" style={{ padding: "0.9rem", display: "block" }}>
-                      {ticket.subject} <StatusBadge status={ticket.status} kind="ticket" />
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </>
-          )}
           <details className="card order-share">
             <summary>{zh.order.shareHint}</summary>
             <Link href={shareUrl} className="text-link">{shareUrl}</Link>
