@@ -4,6 +4,7 @@ import { lineQuantity, MAX_LINE_QUANTITY } from "./catalog";
 import { checkoutCartKey, type CheckoutQuote } from "./checkout";
 import { reserveCoupon } from "./coupons";
 import { prisma } from "./db";
+import { emailHandoffScope } from "./email-handoff-config";
 import { orderExpiresAt, resolveExpireMinutes } from "./order-expiry";
 import { checkoutOfferAllowed, offerTerms, offerVersion } from "./offer-terms";
 import { checkoutMethods, salesMode } from "./payments";
@@ -113,8 +114,14 @@ export async function createOrderFromItems(
     });
 
     const reservedAt = new Date();
+    const pilot = emailHandoffScope();
+    let excludedAccountId = pilot?.accountId;
+    if (pilot && mode === "DEMO" && order.items.length === 1 && order.items[0].usesAccountStock && order.items[0].quantity === 1) {
+      const buyer = await tx.user.findUnique({ where: { id: userId }, select: { email: true } });
+      if (buyer?.email.toLowerCase() === pilot.buyer) excludedAccountId = undefined;
+    }
     for (const line of order.items) {
-      if (line.usesAccountStock) await reserveAccountStock(tx, line, reservedAt);
+      if (line.usesAccountStock) await reserveAccountStock(tx, line, reservedAt, excludedAccountId);
     }
 
     if (reserved) {

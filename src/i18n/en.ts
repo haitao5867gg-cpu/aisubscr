@@ -165,6 +165,20 @@ export const en: Dict = {
     statusUnavailable: "Payment status is temporarily unavailable. Check again when your connection is restored.",
   },
   delivery: {
+    emailHandoff: {
+      title: "Email delivery test",
+      recipient: "Receiving email",
+      loginEmail: "Claude registration email",
+      openClaude: "Open Claude",
+      status: {
+        PREPARING: "Preparing Cloudflare email verification.",
+        VERIFYING: "Open the Cloudflare verification email. Forwarding will update after verification.",
+        SWITCHING: "The receiving address is verified. Confirming the forwarding rule.",
+        DELIVERED: "Forwarding is confirmed. Sign in to Claude with the registration email, then return here to confirm.",
+        ATTENTION: "This delivery needs review by the project team.",
+        CONFIRMED: "Delivery confirmed.",
+      },
+    },
     stockUnavailable: "The reserved account is unavailable. Review its status before publishing delivery.",
     needsHelp: "Get help with delivery or access",
     manage: "Order delivery",

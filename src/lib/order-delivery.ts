@@ -3,6 +3,7 @@ import { z } from "zod";
 import { sellAccountStock } from "./account-stock";
 import { writeAudit, type AuditActor } from "./audit";
 import { prisma } from "./db";
+import { isEmailHandoffOrder } from "./email-handoff";
 
 const version = z.number().int().min(0);
 export const adminDeliveryInput = z.discriminatedUnion("action", [
@@ -72,6 +73,7 @@ export function saveOrderDelivery(orderId: string, input: z.infer<typeof adminDe
     } else {
       const endsAt = input.subscriptionEndsAt ? new Date(input.subscriptionEndsAt) : null;
       if (endsAt ? endsAt <= now : order.items.some((item) => item.isSubscription || item.accessDays !== null)) throw new DeliveryError("invalid");
+      if (!current?.publishedAt && await isEmailHandoffOrder(tx, orderId)) throw new DeliveryError("conflict");
       if (!current?.publishedAt) await sellAccountStock(tx, orderId, now);
       change = {
         planName: input.planName,
@@ -118,6 +120,7 @@ export function handleCustomerDelivery(
     if (input.action === "demo") {
       if (order.status !== "PAID" || order.paymentProvider !== "MOCK") throw new DeliveryError("conflict");
       if (current?.publishedAt) return;
+      if (await isEmailHandoffOrder(tx, orderId)) throw new DeliveryError("conflict");
       await sellAccountStock(tx, orderId, now);
       const subscriptionEndsAt = new Date(now);
       subscriptionEndsAt.setUTCDate(subscriptionEndsAt.getUTCDate() + 30);

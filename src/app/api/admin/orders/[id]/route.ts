@@ -74,7 +74,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   try {
     order = await prisma.$transaction(async (tx) => {
       const updated = await tx.order.updateMany({
-        where: { id, status: current.status, ...(parsed.data.status === "COMPLETED" && { delivery: { is: null } }) },
+        where: {
+          id,
+          status: current.status,
+          ...(parsed.data.status === "COMPLETED" && { delivery: { is: null } }),
+          NOT: { emailHandoff: { is: { switchStartedAt: { not: null }, status: { not: "DELIVERED" } } } },
+        },
         data,
       });
       if (updated.count !== 1) throw new Error("CONFLICT");
