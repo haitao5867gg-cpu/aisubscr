@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { sellAccountStock } from "@/lib/account-stock";
 import { prisma } from "@/lib/db";
 import { advanceEmailHandoff, readEmailHandoff } from "@/lib/email-handoff";
 import { emailHandoffConfig } from "@/lib/email-handoff-config";
@@ -53,7 +54,7 @@ async function pay(order: Awaited<ReturnType<typeof createOrderFromItems>>) {
   })).toMatchObject({ ok: true });
 }
 
-it("requires mock payment and destination verification before switching one reserved account", async () => {
+it("completes the mock order only after verification and routing, without buyer confirmation", async () => {
   const { buyer, order, config, account } = await setup(true);
   const destination = { id: "4".repeat(32), email: config.recipient, verified: null as string | null };
   let target = config.source;
@@ -79,18 +80,20 @@ it("requires mock payment and destination verification before switching one rese
   expect(routing.findOrAddDestination).toHaveBeenCalledTimes(1);
   expect(routing.switchToRecipient).not.toHaveBeenCalled();
   expect(await readEmailHandoff(order.id, buyer.id)).toEqual({ status: "VERIFYING", recipient: config.recipient });
+  expect(await prisma.order.findUnique({ where: { id: order.id } })).toMatchObject({ status: "PAID" });
   destination.verified = new Date().toISOString();
 
-  expect(await advanceEmailHandoff(config, routing)).toBe("delivered");
+  expect(await advanceEmailHandoff(config, routing)).toBe("completed");
   expect(await advanceEmailHandoff(config, routing)).toBe("idle");
   expect(routing.switchToRecipient).toHaveBeenCalledTimes(1);
   expect(await prisma.aiAccount.findUnique({ where: { id: account.id } })).toMatchObject({ stockStatus: "SOLD" });
-  const receipt = await readEmailHandoff(order.id, buyer.id);
-  expect(receipt).toMatchObject({ status: "DELIVERED", loginEmail: config.alias, version: 1 });
-  await handleCustomerDelivery(order.id, buyer.id, {
-    action: "confirm", version: 1, checks: { login: true, plan: true, use: true },
-  }, { actorId: buyer.id, actorEmail: buyer.email }, { planName: "sample", instructions: "sample" });
-  expect(await readEmailHandoff(order.id, buyer.id)).toMatchObject({ status: "CONFIRMED" });
+  expect(await prisma.order.findUnique({ where: { id: order.id }, include: { delivery: true } })).toMatchObject({
+    status: "COMPLETED", delivery: { confirmedAt: null, publishedAt: expect.any(Date) },
+  });
+  expect(await readEmailHandoff(order.id, buyer.id)).toMatchObject({ status: "COMPLETED", loginEmail: config.alias });
+  expect(await readEmailHandoff(order.id, "another-buyer")).toBeNull();
+  expect(await prisma.auditLog.count({ where: { targetId: order.id, action: "order.email_handoff_complete" } })).toBe(1);
+  expect(await prisma.auditLog.count({ where: { targetId: order.id, action: "order.delivery_confirm" } })).toBe(0);
 });
 
 it("reconciles a switch that succeeded before a provider timeout", async () => {
@@ -113,9 +116,68 @@ it("reconciles a switch that succeeded before a provider timeout", async () => {
   expect(await advanceEmailHandoff(config, routing)).toBe("verification");
   expect(await advanceEmailHandoff(config, routing)).toBe("retry");
   expect(await readEmailHandoff(order.id, buyer.id)).toEqual({ status: "SWITCHING", recipient: config.recipient });
-  expect(await advanceEmailHandoff(config, routing)).toBe("delivered");
+  expect(await prisma.order.findUnique({ where: { id: order.id } })).toMatchObject({ status: "PAID" });
+  expect(await advanceEmailHandoff(config, routing)).toBe("completed");
   expect(changes).toBe(1);
-  expect(await readEmailHandoff(order.id, buyer.id)).toMatchObject({ status: "DELIVERED", version: 1 });
+  expect(await readEmailHandoff(order.id, buyer.id)).toMatchObject({ status: "COMPLETED" });
+});
+
+async function alreadyDelivered() {
+  const fixture = await setup();
+  const { order, account, config } = fixture;
+  await pay(order);
+  const now = new Date();
+  const destination = { id: "4".repeat(32), email: config.recipient, verified: now.toISOString() };
+  await prisma.$transaction(async (tx) => {
+    await sellAccountStock(tx, order.id, now);
+    await tx.orderDelivery.update({
+      where: { orderId: order.id }, data: { version: 1, publishedAt: now },
+    });
+    await tx.orderEmailHandoff.create({
+      data: {
+        orderId: order.id, aiAccountId: account.id, recipient: config.recipient, status: "DELIVERED",
+        destinationId: destination.id, switchStartedAt: now, deliveredAt: now,
+      },
+    });
+  });
+  const routing = {
+    findOrAddDestination: vi.fn(async () => destination),
+    readDestination: vi.fn(async () => ({ ...destination, verified: destination.verified as string | null })),
+    readTarget: vi.fn(async () => config.recipient),
+    switchToRecipient: vi.fn(async () => {}),
+  } satisfies EmailRouting;
+  return { ...fixture, routing, destination };
+}
+
+it("finishes a previously delivered order by reading the live binding only", async () => {
+  const { buyer, order, config, routing } = await alreadyDelivered();
+  expect(await readEmailHandoff(order.id, buyer.id)).toMatchObject({ status: "DELIVERED" });
+  await expect(handleCustomerDelivery(order.id, buyer.id, {
+    action: "confirm", version: 1, checks: { login: true, plan: true, use: true },
+  }, { actorId: buyer.id, actorEmail: buyer.email }, { planName: "sample", instructions: "sample" }))
+    .rejects.toThrow("ORDER_DELIVERY_CONFLICT");
+
+  expect(await advanceEmailHandoff(config, routing)).toBe("completed");
+  expect(await advanceEmailHandoff(config, routing)).toBe("idle");
+  expect(routing.readTarget).toHaveBeenCalledTimes(1);
+  expect(routing.readDestination).toHaveBeenCalledTimes(1);
+  expect(routing.findOrAddDestination).not.toHaveBeenCalled();
+  expect(routing.switchToRecipient).not.toHaveBeenCalled();
+  expect(await readEmailHandoff(order.id, buyer.id)).toMatchObject({ status: "COMPLETED" });
+  expect(await prisma.orderDelivery.findUnique({ where: { orderId: order.id } })).toMatchObject({
+    version: 1, confirmedAt: null,
+  });
+});
+
+it.each(["address no longer verified", "forwarding changed"])("keeps a delivered order open when %s", async (reason) => {
+  const { buyer, order, config, routing, destination } = await alreadyDelivered();
+  if (reason === "forwarding changed") routing.readTarget.mockResolvedValue(config.source);
+  else routing.readDestination.mockResolvedValue({ ...destination, verified: null });
+  expect(await advanceEmailHandoff(config, routing)).toBe("attention");
+  expect(routing.findOrAddDestination).not.toHaveBeenCalled();
+  expect(routing.switchToRecipient).not.toHaveBeenCalled();
+  expect(await prisma.order.findUnique({ where: { id: order.id } })).toMatchObject({ status: "PAID" });
+  expect(await readEmailHandoff(order.id, buyer.id)).toEqual({ status: "ATTENTION", recipient: config.recipient });
 });
 
 it("refuses to update an unexpected routing match", async () => {

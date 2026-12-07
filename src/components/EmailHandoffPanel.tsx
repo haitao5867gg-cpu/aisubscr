@@ -1,15 +1,16 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { EmailHandoffView } from "@/lib/email-handoff";
-import { DeliveryActions } from "./DeliveryActions";
 import { useDict } from "./LocaleProvider";
 
 export function EmailHandoffPanel({ orderId, initial }: { orderId: string; initial: EmailHandoffView }) {
   const t = useDict();
   const text = t.delivery.emailHandoff;
+  const router = useRouter();
   const [handoff, setHandoff] = useState(initial);
-  const polling = ["PREPARING", "VERIFYING", "SWITCHING"].includes(handoff.status);
+  const polling = ["PREPARING", "VERIFYING", "SWITCHING", "DELIVERED"].includes(handoff.status);
 
   useEffect(() => {
     if (!polling) return;
@@ -25,7 +26,10 @@ export function EmailHandoffPanel({ orderId, initial }: { orderId: string; initi
         });
         if (response.ok) {
           const current: EmailHandoffView = await response.json();
-          if (active) setHandoff(current);
+          if (active) {
+            setHandoff(current);
+            if (current.status === "COMPLETED") router.refresh();
+          }
         }
       } catch {
         // A temporary request error leaves the displayed receipt in place.
@@ -37,7 +41,7 @@ export function EmailHandoffPanel({ orderId, initial }: { orderId: string; initi
       active = false;
       window.clearInterval(timer);
     };
-  }, [orderId, polling]);
+  }, [orderId, polling, router]);
 
   return (
     <section className="card stack order-delivery" aria-labelledby="email-handoff-title">
@@ -51,9 +55,6 @@ export function EmailHandoffPanel({ orderId, initial }: { orderId: string; initi
       </dl>
       {handoff.loginEmail && (
         <a href="https://claude.ai/" className="text-link" target="_blank" rel="noopener noreferrer">{text.openClaude}</a>
-      )}
-      {handoff.status === "DELIVERED" && handoff.version !== undefined && (
-        <DeliveryActions orderId={orderId} mode="confirm" version={handoff.version} demo={false} />
       )}
     </section>
   );

@@ -133,6 +133,7 @@ export function handleCustomerDelivery(
       return;
     }
 
+    if (await isEmailHandoffOrder(tx, orderId)) throw new DeliveryError("conflict");
     if (order.status === "COMPLETED" && current?.confirmedAt) return;
     if (
       order.status !== "PAID" || !current?.publishedAt || current.confirmedAt ||
