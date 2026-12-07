@@ -48,6 +48,7 @@ test("recalculates an applied discount and recovers from an interrupted payment"
   await page.getByRole("button", { name: "去支付" }).tap();
   await expect(page.getByText("支付成功", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "已付款，待交付" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "问题描述", exact: true })).toHaveCount(0);
 
   await page.getByRole("button", { name: "生成演示交付" }).tap();
   await expect(page.getByRole("heading", { name: "已交付，待验收" })).toBeVisible();
@@ -58,7 +59,23 @@ test("recalculates an applied discount and recovers from an interrupted payment"
   await page.getByLabel("已完成验收演练").check();
   await confirm.tap();
   await expect(page.getByRole("heading", { name: "交付已确认" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "交付有问题，提交工单" })).toHaveAttribute("href", "#order-support");
+  await expect(page.getByRole("textbox", { name: "问题描述", exact: true })).toHaveCount(0);
+
+  const orderPath = new URL(page.url()).pathname;
+  const orderNo = (await page.getByRole("heading", { level: 1 }).innerText()).trim();
+  await page.getByRole("button", { name: "菜单", exact: true }).tap();
+  await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "售后服务", exact: true }).tap();
+  await expect(page).toHaveURL((url) => url.pathname === "/tickets");
+  await page.getByRole("link", { name: "新建工单", exact: true }).tap();
+  await expect(page).toHaveURL((url) => url.pathname === "/tickets/new");
+  await page.getByLabel("关联订单", { exact: true }).selectOption({ label: orderNo });
+  await page.getByLabel("分类", { exact: true }).selectOption("order");
+  const subject = "关联订单的售后工单";
+  await page.getByLabel("主题", { exact: true }).fill(subject);
+  await page.getByLabel("问题描述", { exact: true }).fill("通过独立入口提交的订单问题。");
+  await page.getByRole("button", { name: "提交", exact: true }).tap();
+  await expect(page.getByRole("heading", { level: 1, name: subject, exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: orderNo, exact: true })).toHaveAttribute("href", orderPath);
 });
 
 test("publishes an estimated time and instructions only in the buyer's order", async ({ page, browser }, info) => {

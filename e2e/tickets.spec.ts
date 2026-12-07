@@ -25,7 +25,9 @@ async function register(page: import("@playwright/test").Page, email: string) {
 
 test("a failed screenshot leaves earlier uploads available", async ({ page }) => {
   await register(page, "upload-retry-" + Date.now() + "@example.com");
-  await page.goto("/tickets/new");
+  await page.getByRole("navigation", { name: "主导航" }).getByRole("link", { name: "售后服务", exact: true }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/tickets");
+  await page.getByRole("link", { name: "新建工单", exact: true }).click();
   const title = page.getByRole("textbox", { name: "主题", exact: true });
   const submit = page.getByRole("button", { name: "提交", exact: true });
   await submit.click();
