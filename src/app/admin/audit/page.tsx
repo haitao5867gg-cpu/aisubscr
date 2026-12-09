@@ -1,8 +1,10 @@
+import Link from "next/link";
 import { requireAdminPage } from "@/lib/admin-page";
 import { prisma } from "@/lib/db";
 import { formatShanghai } from "@/lib/admin-stats";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
+import { isStaging } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -15,18 +17,32 @@ function pretty(json: string | null) {
   }
 }
 
-export default async function AdminAuditPage() {
+export default async function AdminAuditPage({ searchParams }: {
+  searchParams: Promise<{ paymentAccount?: string | string[] }>;
+}) {
   await requireAdminPage();
+  const { paymentAccount } = await searchParams;
+  const accountId = isStaging() && typeof paymentAccount === "string" ? paymentAccount.slice(0, 80) : "";
   const locale = await getLocale();
   const zh = getDict(locale);
   const logs = await prisma.auditLog.findMany({
+    where: accountId ? {
+      targetType: "payment_account",
+      targetId: accountId,
+      action: { in: ["payment_account.bind", "payment_account.rebind", "payment_account.unbind"] },
+    } : undefined,
     orderBy: { createdAt: "desc" },
     take: 200,
   });
 
   return (
     <div className="stack">
-      <h1 className="page-title">{zh.admin.audit}</h1>
+      {accountId && (
+        <Link href={`/admin/payment-accounts/${encodeURIComponent(accountId)}`} className="text-link">
+          {zh.admin.paymentAccounts.accountDetails}
+        </Link>
+      )}
+      <h1 className="page-title">{accountId ? zh.admin.paymentAccounts.bindingHistory : zh.admin.audit}</h1>
       {!logs.length && <p className="muted">{zh.admin.auditEmpty}</p>}
       {logs.map((log) => (
         <article key={log.id} className="card" style={{ padding: "0.95rem 1rem" }}>

@@ -40,7 +40,13 @@ for (const width of [1280, 390]) {
     }
 
     const paths = await nav.getByRole("link").evaluateAll((links) => links.map((link) => link.getAttribute("href")!));
-    expect(paths).toHaveLength(13);
+    const paymentAccounts = "/admin/payment-accounts";
+    if (process.env.AISUBSCR_ENV === "staging") {
+      expect(paths).toContain(paymentAccounts);
+    } else {
+      expect(paths).not.toContain(paymentAccounts);
+    }
+    expect(paths.filter((path) => path !== paymentAccounts)).toHaveLength(13);
     for (const path of paths) await visit(path);
 
     await visit("/admin/orders");

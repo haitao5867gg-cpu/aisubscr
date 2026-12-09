@@ -9,10 +9,12 @@ export function AdminWorkspace({
   children,
   totpEnabled,
   totpBlocked,
+  paymentAccountsEnabled,
 }: {
   children: ReactNode;
   totpEnabled: boolean;
   totpBlocked: boolean;
+  paymentAccountsEnabled: boolean;
 }) {
   const t = useDict();
   const path = usePathname();
@@ -23,6 +25,7 @@ export function AdminWorkspace({
     { href: "/admin/orders", label: t.admin.orders },
     { href: "/admin/products", label: t.admin.products },
     { href: "/admin/ai-accounts", label: t.admin.aiAccounts.title },
+    ...(paymentAccountsEnabled ? [{ href: "/admin/payment-accounts", label: t.admin.paymentAccounts.title }] : []),
     { href: "/admin/users", label: t.admin.users },
     { href: "/admin/audit", label: t.admin.audit },
     { href: "/admin/tickets", label: t.admin.tickets },

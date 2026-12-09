@@ -33,6 +33,7 @@ const adminPages = [
   "/admin/orders",
   "/admin/products",
   "/admin/ai-accounts",
+  ...(process.env.AISUBSCR_ENV === "staging" ? ["/admin/payment-accounts", "/admin/payment-accounts/new"] : []),
   "/admin/users",
   "/admin/audit",
   "/admin/tickets",
