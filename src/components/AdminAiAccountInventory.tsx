@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
 import type { AdminAiAccountInventoryData } from "@/lib/admin-ai-account-inventory";
 import { formatShanghai } from "@/lib/admin-stats";
@@ -87,6 +88,8 @@ export function AdminAiAccountInventory({ initial }: { initial: AdminAiAccountIn
       {!accounts.length && <p className="muted">{t.admin.empty}</p>}
       {accounts.map((account) => {
         const { stockStatus, checkStatus } = account;
+        const paymentAccount = account.paymentAccount;
+        const paymentMessages = t.admin.paymentAccounts;
         return (
           <article key={account.id} className="card ai-account-row" aria-label={account.accountRef}>
             <div className="ai-account-identity">
@@ -102,6 +105,14 @@ export function AdminAiAccountInventory({ initial }: { initial: AdminAiAccountIn
                 <div className="row">
                   {account.product && <span className="muted">{account.product.name}</span>}
                   {account.orderItem && <a className="text-link" href={"/admin/orders/" + account.orderItem.orderId}>{t.admin.orders}</a>}
+                </div>
+              )}
+              {paymentAccount && (
+                <div className="row">
+                  <span className="muted">{paymentMessages.paymentAccount}</span>
+                  <Link className="text-link payment-account-reference" href={`/admin/payment-accounts/${paymentAccount.id}`}>
+                    {paymentAccount.provider === "APPLE" ? paymentMessages.providers.APPLE : paymentMessages.providers.GOOGLE} · {paymentAccount.email}
+                  </Link>
                 </div>
               )}
               <p className="muted">

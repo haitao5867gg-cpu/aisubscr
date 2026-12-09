@@ -24,6 +24,7 @@ export default defineConfig({
       ...process.env,
       DATABASE_URL: E2E_DATABASE_URL,
       SESSION_SECRET: E2E_SESSION_SECRET,
+      PAYMENT_ACCOUNT_ENCRYPTION_KEY: "a5".repeat(32),
       MAIL_PROVIDER: "console",
       PAYMENT_PROVIDER: "mock",
       NODE_ENV: "production",

@@ -122,12 +122,42 @@ model AiAccount {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
   emailHandoff   OrderEmailHandoff?
+  paymentBinding PaymentAccountBinding?
 
   @@unique([platformKey, accountRefKey])
   @@index([stockStatus, id])
   @@index([platformKey, stockStatus])
   @@index([productId, stockStatus, orderItemId])
   @@index([orderItemId])
+}
+
+model PaymentAccount {
+  id           String   @id @default(cuid())
+  provider     String
+  email        String
+  emailKey     String
+  passwordEnc  String
+  status       String   @default("UNKNOWN")
+  region       String?
+  registeredAt String?  // Store-local date or date and time, as entered by the administrator.
+  balance      String?  // Exact decimal amount in currency, with no rounding.
+  currency     String?
+  note         String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  bindings     PaymentAccountBinding[]
+
+  @@unique([provider, emailKey])
+}
+
+model PaymentAccountBinding {
+  aiAccountId      String         @id
+  aiAccount        AiAccount      @relation(fields: [aiAccountId], references: [id], onDelete: Restrict)
+  paymentAccountId String
+  paymentAccount   PaymentAccount @relation(fields: [paymentAccountId], references: [id], onDelete: Restrict)
+  service          String
+
+  @@unique([paymentAccountId, service])
 }
 
 model Order {

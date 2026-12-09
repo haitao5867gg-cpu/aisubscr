@@ -21,6 +21,8 @@ curl -fsS http://127.0.0.1:3001/api/health
 
 测试健康接口须返回 environment 为 staging、提交号匹配、ok 与 db 为 true。用测试后台上架商品、修改价格及库存，再用测试用户下单验收。已下单金额按订单原价保存，售罄商品无法下单。
 
+「苹果与谷歌账号管理」只在测试站启用。首次使用前，为测试站的 `.env` 配置独立的 `PAYMENT_ACCOUNT_ENCRYPTION_KEY`，值为 32 个随机字节的十六进制编码，可用 `openssl rand -hex 32` 生成。把原密钥存入运维密码库，恢复测试数据库时沿用原密钥。更换会话密钥无需更换此密钥。
+
 测试站可以先通过 SSH 转发访问。把 staging.aisubscr.com 提供给团队前，单独配置 DNS、TLS 和访问认证。反向代理只转发到 127.0.0.1:3001，并为测试响应设置 Cache-Control: private, no-store。
 
 ```bash

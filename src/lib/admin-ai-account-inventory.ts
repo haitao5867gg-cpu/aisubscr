@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { aiAccountCheckStatus, aiAccountStockStatus, aiPlatformKey } from "./ai-accounts";
 import { prisma } from "./db";
 import { parseListPage } from "./list-page";
+import { isStaging } from "./site";
 
 const PAGE_SIZE = 25;
 
@@ -77,6 +78,11 @@ export async function readAdminAiAccountInventory(params: AiAccountInventoryPara
       product: { select: { name: true } }, orderItem: { select: { orderId: true } },
     },
   });
+  const bindings = isStaging() && accounts.length > 0 ? await prisma.paymentAccountBinding.findMany({
+    where: { aiAccountId: { in: accounts.map((account) => account.id) } },
+    select: { aiAccountId: true, paymentAccount: { select: { id: true, email: true, provider: true } } },
+  }) : [];
+  const paymentAccounts = new Map(bindings.map((binding) => [binding.aiAccountId, binding.paymentAccount]));
 
   function search(index: number) {
     const params = new URLSearchParams({ page: String(index) });
@@ -100,6 +106,7 @@ export async function readAdminAiAccountInventory(params: AiAccountInventoryPara
       stockStatus: aiAccountStockStatus.parse(account.stockStatus),
       checkStatus: aiAccountCheckStatus.parse(account.checkStatus),
       checkedAt: account.checkedAt?.toISOString() ?? null,
+      paymentAccount: paymentAccounts.get(account.id) ?? null,
     })),
     page,
     requestQuery: search(page),
