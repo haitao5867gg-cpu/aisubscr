@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+test.use({ timezoneId: "Asia/Shanghai" });
+
 test("a staging administrator records a store account and manages both AI links", async ({ page }) => {
   test.skip(process.env.AISUBSCR_ENV !== "staging", "The account inventory is enabled on staging.");
   test.setTimeout(60_000);
@@ -9,25 +11,26 @@ test("a staging administrator records a store account and manages both AI links"
   await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");
   await page.getByRole("button", { name: "登录" }).click();
   await page.getByRole("link", { name: "苹果与谷歌账号管理" }).click();
+  await page.clock.setFixedTime(new Date("2026-12-09T16:37:45Z"));
   await page.getByRole("link", { name: "录入账号" }).click();
 
   const suffix = Date.now();
   const email = `store-${suffix}@example.invalid`;
   const password = "fictional store password";
   const create = page.getByRole("form", { name: "录入账号" });
+  await expect(create.getByLabel("注册日期")).toHaveValue("2026-12-10");
+  await expect(create.getByLabel("当地时间（选填）")).toHaveValue("00:37");
   await create.getByLabel("登录邮箱").fill(email);
   await create.getByLabel("账号密码").fill(password);
   await create.getByLabel("商店区服").fill("US");
-  await create.getByLabel("注册日期").fill("2025-06-14");
-  await create.getByLabel("当地时间（选填）").fill("14:30");
   await create.getByLabel("账号余额").fill("0.00");
   await create.getByLabel("币种（如 USD）").fill("USD");
   await create.getByRole("button", { name: "保存", exact: true }).click();
   await expect(page.getByRole("heading", { name: email })).toBeVisible();
 
   const edit = page.getByRole("form", { name: "账号资料" });
-  await expect(edit.getByLabel("注册日期")).toHaveValue("2025-06-14");
-  await expect(edit.getByLabel("当地时间（选填）")).toHaveValue("14:30");
+  await expect(edit.getByLabel("注册日期")).toHaveValue("2026-12-10");
+  await expect(edit.getByLabel("当地时间（选填）")).toHaveValue("00:37");
   await expect(edit.getByLabel("更换账号密码")).toHaveValue("");
   await expect(edit.getByText(password, { exact: true })).toHaveCount(0);
   await edit.getByRole("button", { name: "查看密码" }).click();
@@ -36,6 +39,8 @@ test("a staging administrator records a store account and manages both AI links"
   await expect(edit.getByText(password, { exact: true })).toHaveCount(0);
   await edit.getByLabel("账号状态").selectOption("ACTIVE");
   await edit.getByLabel("账号余额").fill("12.35");
+  await edit.getByLabel("注册日期").fill("2025-06-14");
+  await edit.getByLabel("当地时间（选填）").fill("14:30");
   await edit.getByRole("button", { name: "保存", exact: true }).click();
   await expect(edit.getByRole("status")).toHaveText("已保存");
 
@@ -69,6 +74,7 @@ test("a staging administrator records a store account and manages both AI links"
   await page.getByRole("link", { name: "返回苹果与谷歌账号库" }).click();
   const row = page.getByRole("article", { name: email });
   await expect(row.getByText("12.35 USD", { exact: true })).toBeVisible();
+  await expect(row.getByText("2025-06-14 14:30", { exact: true })).toBeVisible();
   await expect(row.getByText("可用", { exact: true })).toBeVisible();
   await expect(row.getByText(references.Claude, { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
