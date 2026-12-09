@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type FormEvent } from "react";
+import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { paymentAccountRequest } from "@/lib/payment-account-client";
 import type { PaymentAccountDetails } from "@/lib/payment-accounts";
 import { useDict } from "./LocaleProvider";
@@ -16,8 +16,22 @@ export function PaymentAccountForm({ account }: { account?: PaymentAccountDetail
   const [visiblePassword, setVisiblePassword] = useState("");
   const [revealing, setRevealing] = useState(false);
   const [refreshing, refresh] = useTransition();
+  const registrationDateRef = useRef<HTMLInputElement>(null);
+  const registrationTimeRef = useRef<HTMLInputElement>(null);
   const [date, time] = account?.registeredAt?.split("T") ?? [];
   const path = account ? `/api/admin/payment-accounts/${account.id}` : "/api/admin/payment-accounts";
+
+  useEffect(() => {
+    const dateInput = registrationDateRef.current;
+    const timeInput = registrationTimeRef.current;
+    if (account || !dateInput || !timeInput || dateInput.value || timeInput.value) return;
+
+    // Both inputs use the browser's local date and time without a UTC offset.
+    const now = new Date();
+    const localTime = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString();
+    dateInput.value = localTime.slice(0, 10);
+    timeInput.value = localTime.slice(11, 16);
+  }, [account]);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -120,11 +134,11 @@ export function PaymentAccountForm({ account }: { account?: PaymentAccountDetail
         <legend>{m.registration}</legend>
         <label className="label">
           {m.registrationDate}
-          <input className="input" type="date" name="registrationDate" defaultValue={date} max="9999-12-31" />
+          <input ref={registrationDateRef} className="input" type="date" name="registrationDate" defaultValue={date} max="9999-12-31" />
         </label>
         <label className="label">
           {m.registrationTime}
-          <input className="input" type="time" name="registrationTime" defaultValue={time} />
+          <input ref={registrationTimeRef} className="input" type="time" name="registrationTime" defaultValue={time} />
         </label>
       </fieldset>
       <label className="label">
