@@ -52,7 +52,7 @@ export default async function OrderDetailPage({
   });
   if (!order) notFound();
   const emailHandoff = await readEmailHandoff(order.id, session.userId);
-  const methods = paymentMethodsForOrder(order.salesMode);
+  const methods = paymentMethodsForOrder(order);
   const canRenew = ["PAID", "COMPLETED"].includes(order.status) && order.items.some((item) => item.isSubscription && !item.usesAccountStock);
   const renews = renewalDate(order);
   const shareUrl = `/order/${order.publicToken}`;
@@ -97,13 +97,14 @@ export default async function OrderDetailPage({
               key={order.status}
               orderId={order.id}
               methods={methods}
+              xiaodouSandbox={order.paymentProvider === "XIAODOU"}
               awaitingConfirmation={order.status === "PAYING" && Boolean(order.paymentProvider && order.paymentProvider !== "MOCK")}
             />
           ) : <div className="alert alert-warn" role="status">{zh.payment.notReady}</div>)}
           {emailHandoff ? <EmailHandoffPanel orderId={order.id} initial={emailHandoff} /> : <OrderDeliveryPanel
             orderId={order.id}
             status={order.status}
-            demo={order.paymentProvider === "MOCK"}
+            demo={order.paymentProvider === "MOCK" || order.paymentProvider === "XIAODOU"}
             delivery={order.delivery}
             t={zh}
             locale={locale}

@@ -5,7 +5,7 @@ import { getProviderByName } from "@/lib/payments";
 const MAX_BODY = 64 * 1024;
 
 function ack(provider: string, status: number, reason: string) {
-  if (provider === "ALIPAY") {
+  if (provider === "ALIPAY" || provider === "XIAODOU") {
     return new NextResponse(status === 200 ? "success" : "fail", {
       status,
       headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
@@ -17,22 +17,36 @@ function ack(provider: string, status: number, reason: string) {
   );
 }
 
-/**
- * Gateway notify skeleton. MOCK verifies HMAC-SHA256 of the raw body with
- * PAYMENT_WEBHOOK_SECRET. WECHAT and ALIPAY reject the body until a merchant
- * adapter registers a signature verifier and a notification parser.
- * Confirmation is idempotent on (provider, event id).
- */
+async function readBody(req: Request) {
+  if (Number(req.headers.get("content-length")) > MAX_BODY) return null;
+  const reader = req.body?.getReader();
+  if (!reader) return Buffer.alloc(0);
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) return Buffer.concat(chunks, size);
+    size += value.byteLength;
+    if (size > MAX_BODY) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+}
+
+/** Verify the gateway's original bytes before applying an idempotent payment notice. */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ provider: string }> }) {
   const { provider: rawName } = await params;
   const provider = getProviderByName(rawName);
   if (!provider) return NextResponse.json({ code: "FAIL", reason: "unknown_provider" }, { status: 404 });
 
-  const rawBody = await req.text();
-  if (rawBody.length > MAX_BODY) return ack(provider.name, 413, "body_too_large");
+  const rawBodyBytes = await readBody(req);
+  if (!rawBodyBytes) return ack(provider.name, 413, "body_too_large");
 
   const verified = await provider.verifyNotification({
-    rawBody,
+    rawBody: new TextDecoder().decode(rawBodyBytes),
+    rawBodyBytes,
     headers: req.headers,
     query: req.nextUrl.searchParams,
   });
@@ -40,8 +54,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ pro
     const status = verified.reason === "invalid_signature" ? 401 : 400;
     return ack(provider.name, status, verified.reason);
   }
+  if (verified.ignored) return ack(provider.name, 200, "SUCCESS");
 
   const result = await confirmOrderPayment({
+    orderId: verified.orderId,
     orderNo: verified.orderNo,
     provider: provider.name,
     providerEventId: verified.providerEventId,
