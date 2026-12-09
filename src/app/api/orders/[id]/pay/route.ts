@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getDict } from "@/i18n";
@@ -8,6 +9,9 @@ import { paymentMethodsForOrder, getPaymentProvider, PaymentProviderNotReadyErro
 import { claimPayableOrder } from "@/lib/payments/claim";
 import { getSession } from "@/lib/session";
 import { siteUrl } from "@/lib/site";
+import { clientIp } from "@/lib/client-ip";
+import { logApiError } from "@/lib/server-log";
+import { XiaodouRequestError } from "@/lib/payments/xiaodou-api";
 
 const schema = z.object({
   method: z.enum(["WECHAT", "ALIPAY", "MOCK"]),
@@ -32,10 +36,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const parsed = schema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: t.payment.payFailed }, { status: 400 });
   const method = parsed.data.method;
-  const methods = paymentMethodsForOrder(order.salesMode);
+  const methods = paymentMethodsForOrder(order);
   const provider = getPaymentProvider(method);
-  if (!provider || (!methods.includes("MOCK") && !methods.includes(method))) {
+  if (!provider || (!methods.includes(method) && !(provider.name === "MOCK" && methods.includes("MOCK")))) {
     return NextResponse.json({ error: t.payment.notReady }, { status: 503 });
+  }
+  const payerClientIp = provider.name === "XIAODOU" ? clientIp(req.headers) : undefined;
+  if (payerClientIp !== undefined && !isIP(payerClientIp)) {
+    return NextResponse.json({ error: t.payment.sandboxIp }, { status: 422 });
   }
   const paymentDetails = { paymentMethod: method, paymentProvider: provider.name };
   const moved = await claimPayableOrder(order.id, paymentDetails);
@@ -50,16 +58,23 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       method,
       returnUrl: `${siteUrl()}/orders/${order.id}`,
       notifyUrl: `${siteUrl()}/api/payments/notify/${provider.name.toLowerCase()}`,
+      payerClientIp,
     });
     return NextResponse.json({ payment: result });
   } catch (error) {
     if (error instanceof PaymentProviderNotReadyError) {
-      // This error is raised before contacting the gateway, so the claim can be released.
-      await prisma.order.updateMany({
-        where: { id, status: "PAYING", ...paymentDetails },
-        data: { status: "PENDING", paymentMethod: null, paymentProvider: null },
-      });
+      // Keep a sandbox claim pinned to its channel because another retry may have reached the gateway.
+      if (provider.name !== "XIAODOU") {
+        await prisma.order.updateMany({
+          where: { id, status: "PAYING", ...paymentDetails },
+          data: { status: "PENDING", paymentMethod: null, paymentProvider: null },
+        });
+      }
       return NextResponse.json({ error: t.payment.notReady }, { status: 501 });
+    }
+    if (error instanceof XiaodouRequestError) {
+      logApiError({ requestId: error.requestId, route: "xiaodou:create-payment", status: error.status, error });
+      return NextResponse.json({ error: t.payment.statusUnavailable }, { status: 503 });
     }
     throw error;
   }

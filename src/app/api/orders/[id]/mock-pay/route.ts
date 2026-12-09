@@ -20,7 +20,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
   const order = await prisma.order.findFirst({ where: { id, userId: session.userId } });
   if (!order) return NextResponse.json({ error: t.shop.orderFailed }, { status: 404 });
-  if (!paymentMethodsForOrder(order.salesMode).includes("MOCK") || (order.paymentProvider && order.paymentProvider !== "MOCK")) {
+  if (!paymentMethodsForOrder(order).includes("MOCK") || (order.paymentProvider && order.paymentProvider !== "MOCK")) {
     return NextResponse.json({ error: t.payment.payFailed }, { status: 400 });
   }
 

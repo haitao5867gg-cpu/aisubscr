@@ -4,22 +4,37 @@ import { prisma } from "../db";
 import { deliverAdminPaidOrder, deliverOrderPaid, lowStockAfterPayment, type LowStockLine } from "../mail/notices";
 import { expireOrderIfDue } from "../order-expiry";
 import { logApiError } from "../server-log";
+import { isStaging } from "../site";
 
 const PAYABLE = ["PENDING", "PAYING"] as const;
 const SETTLED = ["PAID", "COMPLETED", "REFUNDING", "REFUNDED"] as const;
 
 export type ConfirmPaymentInput = {
+  orderId?: string;
   orderNo: string;
   provider: string;
   providerEventId: string;
   amountCents: number;
-  method: string;
+  method: string | null;
   success: boolean;
 };
 
 export type ConfirmPaymentResult =
   | { ok: true; orderId: string; status: string; applied: boolean; duplicate: boolean }
   | { ok: false; reason: "NOT_FOUND" | "AMOUNT" | "NOT_SUCCESS" | "STATE" };
+
+function matchesPaymentOrder(
+  order: { id: string; salesMode: string; paymentProvider: string | null; paymentMethod: string | null },
+  input: ConfirmPaymentInput,
+) {
+  if (input.provider === "XIAODOU") {
+    return isStaging() && order.salesMode === "DEMO" && order.paymentProvider === "XIAODOU" &&
+      (order.paymentMethod === "ALIPAY" || order.paymentMethod === "WECHAT") &&
+      order.id === input.orderId && (input.method === null || order.paymentMethod === input.method);
+  }
+  if (order.salesMode === "LIVE") return input.provider !== "MOCK" && order.paymentProvider === input.provider;
+  return input.provider === "MOCK" && (!order.paymentProvider || order.paymentProvider === "MOCK");
+}
 
 /**
  * Apply a verified payment notice once.
@@ -76,15 +91,13 @@ export async function confirmOrderPayment(input: ConfirmPaymentInput): Promise<C
         }
         const order = await tx.order.findUnique({ where: { orderNo: input.orderNo } });
         if (!order) return { ok: false, reason: "NOT_FOUND" };
+        if (!matchesPaymentOrder(order, input)) return { ok: false, reason: "STATE" };
         return { ok: true, orderId: order.id, status: order.status, applied: false, duplicate: true };
       }
 
       const order = await tx.order.findUnique({ where: { orderNo: input.orderNo } });
       if (!order) return { ok: false, reason: "NOT_FOUND" };
-      if (order.salesMode === "LIVE" ? input.provider === "MOCK" || order.paymentProvider !== input.provider : input.provider !== "MOCK") {
-        return { ok: false, reason: "STATE" };
-      }
-      if (order.paymentProvider && order.paymentProvider !== input.provider) return { ok: false, reason: "STATE" };
+      if (!matchesPaymentOrder(order, input)) return { ok: false, reason: "STATE" };
 
       const notice = {
         provider: input.provider,
@@ -120,7 +133,7 @@ export async function confirmOrderPayment(input: ConfirmPaymentInput): Promise<C
         data: {
           status: "PAID",
           paidAt,
-          paymentMethod: input.method,
+          paymentMethod: input.provider === "XIAODOU" ? order.paymentMethod : input.method,
           paymentProvider: input.provider,
         },
       });
@@ -156,6 +169,7 @@ export async function confirmOrderPayment(input: ConfirmPaymentInput): Promise<C
       }
       const order = await prisma.order.findUnique({ where: { orderNo: input.orderNo } });
       if (!order) return { ok: false, reason: "NOT_FOUND" };
+      if (!matchesPaymentOrder(order, input)) return { ok: false, reason: "STATE" };
       return { ok: true, orderId: order.id, status: order.status, applied: false, duplicate: true };
     }
     throw error;

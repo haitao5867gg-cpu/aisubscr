@@ -1,6 +1,6 @@
 export const PAYMENT_METHODS = ["WECHAT", "ALIPAY", "MOCK"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
-export type ProviderName = "MOCK" | "WECHAT" | "ALIPAY";
+export type ProviderName = "MOCK" | "WECHAT" | "ALIPAY" | "XIAODOU";
 
 export type CreatePaymentInput = {
   orderId: string;
@@ -9,18 +9,17 @@ export type CreatePaymentInput = {
   method: PaymentMethod;
   returnUrl: string;
   notifyUrl: string;
+  payerClientIp?: string;
 };
 
 export type CreatePaymentResult = {
   provider: ProviderName;
   paymentId: string;
-  /** Same-origin path for MOCK, or a future gateway URL. */
-  redirectUrl: string;
-  mocked: boolean;
-};
+} & ({ sandbox: true } | { sandbox?: false; redirectUrl: string; mocked: boolean });
 
 export type NotificationRequest = {
   rawBody: string;
+  rawBodyBytes?: Uint8Array;
   headers: Headers;
   query: URLSearchParams;
 };
@@ -28,20 +27,22 @@ export type NotificationRequest = {
 export type VerifiedNotification =
   | {
       ok: true;
+      ignored?: false;
+      orderId?: string;
       orderNo: string;
       amountCents: number;
       /** Stable id for this notify. Retries must reuse it. */
       providerEventId: string;
       providerPaymentId: string;
-      method: PaymentMethod;
+      method: PaymentMethod | null;
       success: boolean;
     }
+  | { ok: true; ignored: true }
   | { ok: false; reason: string };
 
 /**
- * A payment provider. MOCK is the only provider that completes checkout.
- * WeChat Pay and Alipay ship as skeletons: signature and body parsing are
- * hooks a merchant adapter registers later. They do not call a live gateway.
+ * Providers can start a checkout and authenticate notifications.
+ * The direct WeChat Pay and Alipay adapters are placeholders.
  */
 export interface PaymentProvider {
   readonly name: ProviderName;
