@@ -379,24 +379,29 @@ export function Editor({ mode, box, run, close }: { mode: string; box?: Box; run
         close();
         return "已更新";
       }
+      if (!many) {
+        const saved: Preview = await request({ op: "create", rows: [row], batch });
+        close();
+        return saved.matches.length
+          ? "邮箱已保存，已关联 " + saved.matches.length + " 个 AI 账号"
+          : "邮箱已保存";
+      }
       const lines = raw
         .trim()
         .split(/\r?\n/)
         .filter((l) => l.trim() && !/^email(,|$)/i.test(l));
-      const rows = many
-        ? lines.map((l, i) => {
-            const [email, recovery, date, ...note] = l.split(",").map((s) => s.trim());
-            if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || (date && isNaN(Date.parse(date))))
-              throw Error("请检查第 " + (i + 1) + " 行邮箱或日期");
-            return {
-              email,
-              recovery: recovery || null,
-              registeredAt: date ? new Date(date).toISOString() : null,
-              note: note.join(","),
-              health: row.health,
-            };
-          })
-        : [row];
+      const rows = lines.map((l, i) => {
+        const [email, recovery, date, ...note] = l.split(",").map((s) => s.trim());
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || (date && isNaN(Date.parse(date))))
+          throw Error("请检查第 " + (i + 1) + " 行邮箱或日期");
+        return {
+          email,
+          recovery: recovery || null,
+          registeredAt: date ? new Date(date).toISOString() : null,
+          note: note.join(","),
+          health: row.health,
+        };
+      });
       if (!rows.length || rows.length > 500) throw Error("每次可导入 1–500 行");
       const result: Preview = await request({
         op: preview ? "import" : "preview",
@@ -421,6 +426,7 @@ export function Editor({ mode, box, run, close }: { mode: string; box?: Box; run
       autoComplete="off"
     >
       <h2>{mode}</h2>
+      {!many && !box && <p className="muted">保存时会自动关联使用此邮箱且未被订单占用的在库 AI 账号。</p>}
       {many ? (
         <>
           <a
@@ -541,7 +547,7 @@ export function Editor({ mode, box, run, close }: { mode: string; box?: Box; run
       )}
       <div className="row">
         <button className={primary} disabled={preview?.count === 0}>
-          {box ? "保存修改" : preview ? "确认添加并关联" : "预览"}
+          {box ? "保存修改" : !many ? "保存" : preview ? "确认添加并关联" : "预览"}
         </button>
         <button type="button" className={btn} onClick={close}>
           取消
