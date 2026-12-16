@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useStoreRefresh } from "./StoreFields";
 import { useState, useTransition, type FormEvent } from "react";
 import { paymentAccountRequest } from "@/lib/payment-account-client";
 import type { PaymentBindingCandidate, PaymentBindingService } from "@/lib/payment-accounts";
@@ -14,7 +14,7 @@ export function PaymentAccountBindingControl({ accountId, service, current }: {
 }) {
   const t = useDict();
   const m = t.admin.paymentAccounts;
-  const router = useRouter();
+  const refreshStore = useStoreRefresh();
   const [candidates, setCandidates] = useState<PaymentBindingCandidate[] | null>(null);
   const [selected, setSelected] = useState("");
   const [error, setError] = useState("");
@@ -50,7 +50,7 @@ export function PaymentAccountBindingControl({ accountId, service, current }: {
         aiAccountId: id,
         expectedAiAccountId: current?.id ?? null,
       });
-      refresh(() => router.refresh());
+      refresh(() => refreshStore());
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t.admin.actionFailed);
     } finally {
@@ -63,7 +63,9 @@ export function PaymentAccountBindingControl({ accountId, service, current }: {
       <div className="row payment-account-heading">
         <h3>{m.services[service]}</h3>
         {current && (
-          <button type="button" className="btn btn-secondary" disabled={disabled} onClick={() => bind(null)}>{m.unbind}</button>
+          <button type="button" className="btn btn-secondary" disabled={disabled} onClick={() => {
+            if (window.confirm(m.unbind + " · " + current.accountRef + "?")) void bind(null);
+          }}>{m.unbind}</button>
         )}
       </div>
       {current ? (

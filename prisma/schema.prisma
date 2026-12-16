@@ -131,7 +131,32 @@ model AiAccount {
   @@index([orderItemId])
 }
 
+model PaymentEntry {
+  id        Int @id @default(autoincrement())
+  accountId String
+  account   PaymentAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  kind      String
+  delta     String
+  currency  String
+  balance   String
+  aiRef     String?
+  note      String?
+  actorId   String?
+  actorEmail String
+  createdAt DateTime @default(now())
+
+  @@index([accountId, id])
+}
+
 model PaymentAccount {
+  entries PaymentEntry[]
+  recoveryEnc String?
+  phoneEnc String?
+  twoFactor String @default("UNKNOWN")
+  cost String?
+  costCurrency String?
+  source String?
+  purchasedAt String?
   id           String   @id @default(cuid())
   provider     String
   email        String
