@@ -109,7 +109,7 @@ it("keeps both services with one owner, releases abandoned holds and closes acce
   await expect(run({ op: "bulk", ids: [id], value: "archive" })).rejects.toThrow();
 });
 
-it("requires explicit approval to associate a pre-existing identity and never overwrites stock", async () => {
+it("requires batch approval to associate a pre-existing identity and never overwrites stock", async () => {
   const { run, actor } = await setup();
   const email = crypto.randomUUID() + "@example.invalid";
   const account = await createAiAccount({ platform: "Claude", accountRef: email }, actor);
@@ -152,4 +152,22 @@ it("rejects a mismatched Microsoft address and accepts the intended account only
   address = email;
   expect((await callback()).headers.get("location")).toContain("auth=ok");
   expect((await mailData(id, actor.actorId)).box?.grant).toBe(true);
+});
+
+it("saves one mailbox directly, linking eligible accounts without overwriting existing records", async () => {
+  const { run, actor } = await setup();
+  const email = crypto.randomUUID() + "@example.invalid";
+  const account = await createAiAccount({ platform: "Claude", accountRef: email }, actor);
+  const input = { op: "create", batch: "single", rows: [{ email }] };
+  expect(schema.safeParse({ ...input, rows: [{ email }, { email }] }).success).toBe(false);
+  expect(await run(input)).toMatchObject({ count: 1, matches: [{ id: account.id }] });
+  await expect(run({ ...input, batch: "duplicate" })).rejects.toThrow("该邮箱已存在");
+  const box = await prisma.mailbox.findUniqueOrThrow({ where: { email }, include: { accounts: true } });
+  expect(box.batch).toBe("single");
+  expect(box.accounts.map((a) => a.id)).toEqual([account.id]);
+  const sold = crypto.randomUUID() + "@example.invalid";
+  const other = await createAiAccount({ platform: "GPT", accountRef: sold }, actor);
+  await prisma.aiAccount.update({ where: { id: other.id }, data: { stockStatus: "SOLD" } });
+  await expect(run({ ...input, rows: [{ email: sold }] })).rejects.toThrow("订单或平台冲突");
+  expect(await prisma.mailbox.findUnique({ where: { email: sold } })).toBeNull();
 });

@@ -29,11 +29,13 @@ const row = z.object({
   password: z.string().max(512).optional(),
   backup: z.string().max(512).optional(),
 });
+const batch = z.string().trim().min(1).max(80);
 export const schema = z.discriminatedUnion("op", [
+  z.object({ op: z.literal("create"), rows: z.tuple([row]), batch }),
   z.object({
     op: z.enum(["preview", "import"]),
     rows: z.array(row).min(1).max(500),
-    batch: z.string().trim().min(1).max(80),
+    batch,
     matches: z.array(id).default([]),
   }),
   row.extend({ op: z.literal("edit"), id, version: z.iso.datetime(), registering: z.boolean() }),
@@ -91,6 +93,7 @@ export function changeMail(input: z.infer<typeof schema>, actor: AuditActor) {
         let count = 0;
         for (const r of input.rows) {
           if (seen.has(r.email)) {
+            if (input.op === "create") throw new MailError("该邮箱已存在，请检查邮箱列表和已归档记录");
             skipped.push(r.email + " · 重复");
             continue;
           }
@@ -102,6 +105,7 @@ export function changeMail(input: z.infer<typeof schema>, actor: AuditActor) {
             services.includes(null) ||
             new Set(services).size !== services.length
           ) {
+            if (input.op === "create") throw new MailError("该邮箱存在订单或平台冲突，请检查已有 AI 账号");
             skipped.push(r.email + " · 存在订单或平台冲突");
             continue;
           }
@@ -111,7 +115,7 @@ export function changeMail(input: z.infer<typeof schema>, actor: AuditActor) {
             matches.push({ id: a.id, email: r.email, service: serviceFor(a.platformKey)! });
           count++;
           if (input.op === "preview") continue;
-          if (accounts.some((a) => !input.matches.includes(a.id)))
+          if (input.op === "import" && accounts.some((a) => !input.matches.includes(a.id)))
             throw new MailError("关联发生变化，请重新预览并确认");
           await tx.mailbox.create({
             data: {
