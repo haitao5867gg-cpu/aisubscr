@@ -8,6 +8,7 @@ datasource db {
 }
 
 model User {
+  ownedMailbox Mailbox?
   id             String   @id @default(cuid())
   email          String   @unique
   passwordHash   String
@@ -105,6 +106,10 @@ model Product {
 }
 
 model AiAccount {
+  mailboxId String?
+  mailbox Mailbox? @relation(fields: [mailboxId], references: [id], onDelete: Restrict)
+  mailboxService String?
+  @@unique([mailboxId, mailboxService])
   id             String    @id @default(cuid())
   platform       String
   platformKey    String
@@ -503,4 +508,27 @@ model BlogPost {
   authorName  String   @default("管理员")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+model Mailbox {
+  id String @id @default(cuid())
+  email String @unique
+  recovery String?
+  secret String?
+  recoverySecret String?
+  health String @default("PENDING")
+  registering Boolean @default(false)
+  batch String
+  note String @default("")
+  registeredAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  archived Boolean @default(false)
+  ownerId String? @unique
+  owner User? @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  deliveredAt DateTime?
+  accounts AiAccount[]
+  grant String?
+  expires DateTime?
+  grantActor String?
 }

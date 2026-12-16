@@ -41,6 +41,7 @@ export async function POST(req: NextRequest) {
     const account = await createAiAccount(parsed.data, actorFrom(session));
     return NextResponse.json({ account }, { status: 201 });
   } catch (error) {
+    if(error instanceof Error && error.message==="MAILBOX_UNAVAILABLE")return NextResponse.json({error:"邮箱已占用、状态异常或平台不支持"},{status:409})
     if (error instanceof Error && error.message === "ACCOUNT_PRODUCT_INVALID") {
       return NextResponse.json({ error: t.admin.aiAccounts.productInvalid }, { status: 400 });
     }
