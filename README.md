@@ -112,7 +112,7 @@ SQLite 在进程启动时打开 WAL，并设置 5 秒 `busy_timeout`。订单按
 
 ## 支付提供商
 
-默认 `PAYMENT_PROVIDER=mock`。结算页上的微信 / 支付宝只是记下支付方式，确认时仍走 `src/lib/payments/mock.ts`，不会扣款。
+默认 `PAYMENT_PROVIDER=mock`，演示订单由 `src/lib/payments/mock.ts` 模拟确认。测试站可单独开启小豆支付沙箱，验证支付宝和微信的建单、付款状态与回调。[测试站配置](docs/DEPLOY.md#小豆支付沙箱)
 
 订单状态：`PENDING` → `PAYING`（已发起支付）→ `PAID` → `COMPLETED`，以及 `REFUNDING` / `REFUNDED` / `CANCELLED` / `FAILED`。允许的流转在 `src/lib/payments/states.ts`。
 

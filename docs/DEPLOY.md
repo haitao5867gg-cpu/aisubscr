@@ -23,6 +23,18 @@ curl -fsS http://127.0.0.1:3001/api/health
 
 「苹果与谷歌账号管理」只在测试站启用。首次使用前，为测试站的 `.env` 配置独立的 `PAYMENT_ACCOUNT_ENCRYPTION_KEY`，值为 32 个随机字节的十六进制编码，可用 `openssl rand -hex 32` 生成。把原密钥存入运维密码库，恢复测试数据库时沿用原密钥。更换会话密钥无需更换此密钥。
 
+### 小豆支付沙箱
+
+在小豆支付开放平台申请沙箱应用，从「应用凭证」取得沙箱的 Base URL、App ID、平台公钥及其标识，并登记测试环境的商户公钥。若应用启用了来源 IP 校验，在后台登记测试服务器的公网出口 IP。[小豆沙箱接入说明](https://xdfair.cn/docs/integration-guide/)
+
+把商户私钥 PEM 和平台公钥文件放在 `/opt/aisubscr-staging-shared/xiaodou/`。目录权限用 `0700`，私钥权限用 `0600`，属主为 `aisubscr-staging`。平台公钥文件是 JSON 对象，键为平台公钥标识，值为对应的公钥 PEM 字符串。公钥轮换时可同时保留新旧两项。商户密钥标识由商户公钥自动派生。
+
+在测试站的 `.env` 配好五项 `XIAODOU_SANDBOX_*` 变量（见 [配置示例](../.env.example)）并重启测试服务。打开测试订单，选择对应的小豆沙箱渠道，发起支付后可以模拟成功或失败。订单结果由小豆签名的响应或通知确认。支付步骤全程在测试站内完成。
+
+如需验收小豆主动投递，在沙箱应用登记 `https://staging.aisubscr.com/api/payments/notify/xiaodou`。Cloudflare Access 只需对这条回调路径开放访问，站内仍逐笔验签。未开通回调时可在订单页主动核对付款状态。[小豆回调配置说明](https://xdfair.cn/docs/webhook/)
+
+关闭时把 `XIAODOU_SANDBOX_ENABLED` 改为 `false` 并重启测试服务。
+
 测试站可以先通过 SSH 转发访问。把 staging.aisubscr.com 提供给团队前，单独配置 DNS、TLS 和访问认证。反向代理只转发到 127.0.0.1:3001，并为测试响应设置 Cache-Control: private, no-store。
 
 ```bash
