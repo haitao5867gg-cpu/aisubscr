@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import type { PaymentEntry } from "@prisma/client";
 import type { listPaymentAccounts, PaymentAccountDetails } from "@/lib/payment-accounts";
 import { paymentAccountRequest } from "@/lib/payment-account-client";
@@ -72,9 +72,11 @@ export function StoreInventory({
   const get = (key: string) => params.get(key) ?? "";
   const tab = get("tab");
   const [ids, select] = useState<string[]>([]),
-    [busy, setBusy] = useState(false),
+    [posting, setPosting] = useState(false),
     [message, setMessage] = useState(""),
     [error, setError] = useState("");
+  const [refreshing, startRefresh] = useTransition();
+  const busy = posting || refreshing;
   const selected = d.accounts.filter((row) => ids.includes(row.id));
   const tabs: Record<string, string> = {
     profile: m.accountDetails,
@@ -101,6 +103,7 @@ export function StoreInventory({
   const [kind, setKind] = useState("TOPUP");
   function go(values: Record<string, string>, keep = false) {
     const q = new URLSearchParams(params);
+    q.delete("posted");
     if (!keep) {
       q.delete("page");
       select([]);
@@ -123,19 +126,22 @@ export function StoreInventory({
     router.refresh();
   }
   async function submit(payload: object, stay = false) {
-    setBusy(true);
+    setPosting(true);
     setError("");
     setMessage("");
     try {
       await paymentAccountRequest(operationsPath, t.admin.actionFailed, "POST", payload);
-      if (stay) {
-        router.refresh();
-        setMessage(t.common.saved);
+      if (stay && a) {
+        // Navigate once per submitted version so the ledger cannot reuse its pre-write snapshot.
+        startRefresh(() => {
+          go({ posted: a.updatedAt }, true);
+          setMessage(t.common.saved);
+        });
       } else done();
     } catch (e) {
       setError(e instanceof Error ? e.message : t.admin.actionFailed);
     } finally {
-      setBusy(false);
+      setPosting(false);
     }
   }
   const statusOptions = Object.entries(m.statuses).map(([k, v]) => (

@@ -157,7 +157,7 @@
   font-size: 0.84rem;
 }
 .storeGrid :is(th, td) {
-  padding: 10px 12px;
+  padding: 10px 7px;
   border-bottom: 1px solid var(--border-soft);
   height: 56px;
   background: var(--surface);
@@ -187,7 +187,7 @@
 .storeRef {
   display: block;
   overflow: hidden;
-  max-width: 180px;
+  max-width: 158px;
   text-overflow: ellipsis;
   text-align: left;
   font-weight: 550;
@@ -198,7 +198,7 @@
   color: var(--primary-text);
 }
 .storeRef {
-  max-width: 118px;
+  max-width: 94px;
 }
 .storeState {
   background: color-mix(in srgb, var(--dot) 12%, var(--surface));
@@ -333,6 +333,9 @@ body:has(.storeSheet[open]) {
     padding: 7px 0;
     border: none;
     gap: 6px;
+  }
+  .storeRef {
+    max-width: 65%;
   }
   .storeGrid td:first-child {
     float: right;

@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
 test.use({ timezoneId: "Asia/Shanghai" });
@@ -6,12 +7,12 @@ test("a staging administrator records a store account and manages both AI links"
   test.skip(process.env.AISUBSCR_ENV !== "staging", "The account inventory is enabled on staging.");
   test.setTimeout(60_000);
   await page.setExtraHTTPHeaders({ "x-real-ip": "192.0.2.215" });
+  await page.clock.install({ time: new Date("2026-12-09T16:37:00Z") });
   await page.goto("/login?next=/admin");
   await page.getByLabel("邮箱").fill("e2e-admin@example.com");
   await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");
   await page.getByRole("button", { name: "登录" }).click();
   await page.getByRole("link", { name: "苹果与谷歌账号管理" }).click();
-  await page.clock.setFixedTime(new Date("2026-12-09T16:37:45Z"));
   await page.getByRole("button", { name: "录入账号" }).click();
 
   const suffix = Date.now();
@@ -47,7 +48,7 @@ test("a staging administrator records a store account and manages both AI links"
   const drawer = page.getByRole("dialog");
   await drawer.getByRole("button", { name: "资金流水" }).click();
   await expect(drawer.getByText("校正至 · +12.35 USD")).toBeVisible();
-  await drawer.getByLabel("金额", {exact:true}).fill("0.10");
+  await drawer.getByLabel("金额", { exact: true }).fill("0.10");
   await drawer.getByRole("button", { name: "确认入账" }).click();
   await expect(drawer.getByText("充值 · +0.1 USD")).toBeVisible();
   await drawer.getByRole("button", { name: "AI 账号绑定" }).click();
@@ -80,10 +81,54 @@ test("a staging administrator records a store account and manages both AI links"
   await page.setViewportSize({ width: 320, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   await page.getByRole("link", { name: "返回苹果与谷歌账号库" }).click();
-  const row = page.locator("tbody tr").filter({hasText:email});
+  const row = page.locator("tbody tr").filter({ hasText: email });
   await expect(row.getByText("12.45 USD", { exact: true })).toBeVisible();
   await expect(row.getByText("2025-06-14 14:30", { exact: true })).toBeVisible();
   await expect(row.locator("select.storeState")).toHaveValue("ACTIVE");
   await expect(row.getByText(references.Claude, { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test("previews a store CSV, applies a bulk edit and exports only public columns", async ({ page }) => {
+  test.skip(process.env.AISUBSCR_ENV !== "staging");
+  await page.setExtraHTTPHeaders({ "x-real-ip": "192.0.2.216" });
+  await page.goto("/login?next=/admin/payment-accounts");
+  await page.getByLabel("邮箱").fill("e2e-admin@example.com");
+  await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");
+  await page.getByRole("button", { name: "登录" }).click();
+  await page.getByRole("button", { name: "批量导入" }).click();
+  const drawer = page.getByRole("dialog");
+  const template = page.waitForEvent("download");
+  await drawer.getByText("下载 CSV 模板").click();
+  const header = await readFile(await (await template).path(), "utf8");
+  const email = `csv-${Date.now()}@example.invalid`;
+  const secrets = ["fixture-only-123", "backup@example.invalid", "+123456789"];
+  const csv = header + `\r\nGOOGLE,${email},${secrets[0]},US,UNKNOWN,8.25,USD,,,${secrets[1]},${secrets[2]},ON`;
+  await drawer.locator('input[type="file"]').setInputFiles({
+    name: "accounts.csv", mimeType: "text/csv", buffer: Buffer.from(csv),
+  });
+  const confirm = drawer.getByRole("button", { name: "确认导入 (1)" });
+  await expect(confirm).toBeEnabled();
+  for (const value of secrets) await expect(drawer).not.toContainText(value);
+  await confirm.click();
+  const row = page.locator("tbody tr").filter({ hasText: email });
+  await expect(drawer).toBeHidden();
+  await expect(row).toContainText("8.25 USD");
+  await row.getByRole("checkbox").check();
+  const bulk = page.locator(".storeBulk");
+  await bulk.locator("select").selectOption("ACTIVE");
+  page.once("dialog", dialog => dialog.accept());
+  await bulk.getByRole("button", { name: "保存" }).click();
+  await expect(row.locator("select.storeState")).toHaveValue("ACTIVE");
+  await row.getByRole("checkbox").check();
+  const download = page.waitForEvent("download");
+  await bulk.getByText("导出").click();
+  const exported = await readFile(await (await download).path(), "utf8");
+  expect(exported).toContain(email);
+  expect(exported).not.toMatch(/password|recovery|phone/i);
+  const html = await page.content();
+  for (const value of secrets) {
+    expect(html).not.toContain(value);
+    expect(exported).not.toContain(value);
+  }
 });

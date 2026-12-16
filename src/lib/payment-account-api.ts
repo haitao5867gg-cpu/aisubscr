@@ -9,7 +9,7 @@ import { adminAuthResponse, requireAdmin } from "./session";
 import { isStaging } from "./site";
 
 const errors = {
-  invalid:400,
+  invalid: 400,
   missing: 404,
   invalidBinding: 400,
   duplicate: 409,
@@ -40,7 +40,7 @@ export async function withPaymentAccountAdmin(
   return response;
 }
 
-export async function readPaymentAccountInput<T>(req: NextRequest, t: Dict, schema: z.ZodType<T>,limit=12*1024) {
+export async function readPaymentAccountInput<T>(req: NextRequest, t: Dict, schema: z.ZodType<T>, limit = 12 * 1024) {
   const error = t.admin.paymentAccounts.invalid;
   const body = await readMutationJson(req, limit, t.api.forbidden, error);
   if (!body.ok) return body;
