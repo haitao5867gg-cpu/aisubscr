@@ -12,7 +12,7 @@ test("a staging administrator records a store account and manages both AI links"
   await page.getByRole("button", { name: "登录" }).click();
   await page.getByRole("link", { name: "苹果与谷歌账号管理" }).click();
   await page.clock.setFixedTime(new Date("2026-12-09T16:37:45Z"));
-  await page.getByRole("link", { name: "录入账号" }).click();
+  await page.getByRole("button", { name: "录入账号" }).click();
 
   const suffix = Date.now();
   const email = `store-${suffix}@example.invalid`;
@@ -44,6 +44,13 @@ test("a staging administrator records a store account and manages both AI links"
   await edit.getByRole("button", { name: "保存", exact: true }).click();
   await expect(edit.getByRole("status")).toHaveText("已保存");
 
+  const drawer = page.getByRole("dialog");
+  await drawer.getByRole("button", { name: "资金流水" }).click();
+  await expect(drawer.getByText("校正至 · +12.35 USD")).toBeVisible();
+  await drawer.getByLabel("金额", {exact:true}).fill("0.10");
+  await drawer.getByRole("button", { name: "确认入账" }).click();
+  await expect(drawer.getByText("充值 · +0.1 USD")).toBeVisible();
+  await drawer.getByRole("button", { name: "AI 账号绑定" }).click();
   const references = {
     Claude: `claude-${suffix}@example.invalid`,
     GPT: `gpt-${suffix}@example.invalid`,
@@ -64,6 +71,7 @@ test("a staging administrator records a store account and manages both AI links"
   await expect(page.getByRole("article", { name: references.Claude }).getByRole("link", { name: `苹果 · ${email}` })).toBeVisible();
   await page.getByRole("link", { name: `苹果 · ${email}` }).click();
   const gpt = page.getByRole("article", { name: "GPT", exact: true });
+  page.once("dialog", dialog => dialog.accept());
   await gpt.getByRole("button", { name: "解绑" }).click();
   await expect(gpt.getByText("未绑定", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "查看绑定历史" }).click();
@@ -72,10 +80,10 @@ test("a staging administrator records a store account and manages both AI links"
   await page.setViewportSize({ width: 320, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   await page.getByRole("link", { name: "返回苹果与谷歌账号库" }).click();
-  const row = page.getByRole("article", { name: email });
-  await expect(row.getByText("12.35 USD", { exact: true })).toBeVisible();
+  const row = page.locator("tbody tr").filter({hasText:email});
+  await expect(row.getByText("12.45 USD", { exact: true })).toBeVisible();
   await expect(row.getByText("2025-06-14 14:30", { exact: true })).toBeVisible();
-  await expect(row.getByText("可用", { exact: true })).toBeVisible();
+  await expect(row.locator("select.storeState")).toHaveValue("ACTIVE");
   await expect(row.getByText(references.Claude, { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 });

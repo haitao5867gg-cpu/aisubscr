@@ -63,7 +63,7 @@ export function PaymentAccountBindingControl({ accountId, service, current }: {
       <div className="row payment-account-heading">
         <h3>{m.services[service]}</h3>
         {current && (
-          <button type="button" className="btn btn-secondary" disabled={disabled} onClick={() => bind(null)}>{m.unbind}</button>
+          <button type="button" className="btn btn-secondary" disabled={disabled} onClick={() => {if(window.confirm(m.unbind+" · "+current.accountRef+"?"))void bind(null)}}>{m.unbind}</button>
         )}
       </div>
       {current ? (
