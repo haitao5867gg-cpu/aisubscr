@@ -1,6 +1,6 @@
 "use client";
 
-import { StoreFields, useStoreText } from "./StoreFields";
+import { StoreFields, useStoreRefresh, useStoreText } from "./StoreFields";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { paymentAccountRequest } from "@/lib/payment-account-client";
@@ -18,6 +18,7 @@ export function PaymentAccountForm({
   const t = useDict();
   const m = t.admin.paymentAccounts;
   const router = useRouter();
+  const refreshStore = useStoreRefresh();
   const [resetVersion, reset] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -85,14 +86,14 @@ export function PaymentAccountForm({
       if (passwordField instanceof HTMLInputElement) passwordField.value = "";
       if (account) {
         setMessage(t.common.saved);
-        refresh(() => router.refresh());
+        refresh(() => refreshStore());
       } else {
         const { id } = await response.json();
         if (more) {
           form.reset();
           reset((v) => v + 1);
           setMessage(t.common.saved);
-          router.refresh();
+          refreshStore();
           return;
         }
         if (onCreated) {

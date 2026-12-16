@@ -1,8 +1,27 @@
 "use client";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useDict, useLocale } from "./LocaleProvider";
 import type { PaymentAccountDetails } from "@/lib/payment-accounts";
 import { paymentAccountRequest } from "@/lib/payment-account-client";
+// Give each successful mutation a fresh server render, including consecutive
+// edits inside the same open drawer. Preserve filters and scroll position.
+export function useStoreRefresh() {
+  const router = useRouter();
+  return (closeDrawer = false) => {
+    const url = new URL(window.location.href);
+    if (url.pathname !== "/admin/payment-accounts") {
+      router.refresh();
+      return;
+    }
+    if (closeDrawer) {
+      for (const key of ["tab", "item", "service"]) url.searchParams.delete(key);
+    }
+    url.searchParams.set("rev", crypto.randomUUID());
+    router.replace(url.pathname + url.search, { scroll: false });
+  };
+}
+
 export function useStoreText() {
   const locale = useLocale();
   return (zh: string, en: string) => (locale === "zh" ? zh : en);

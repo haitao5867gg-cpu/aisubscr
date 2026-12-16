@@ -7,7 +7,7 @@ import type { listPaymentAccounts, PaymentAccountDetails } from "@/lib/payment-a
 import { paymentAccountRequest } from "@/lib/payment-account-client";
 import { downloadCsv } from "@/lib/store-files";
 import { useDict } from "./LocaleProvider";
-import { useStoreText, operationsPath } from "./StoreFields";
+import { useStoreText, useStoreRefresh, operationsPath } from "./StoreFields";
 import { StoreImport } from "./StoreImport";
 import { PaymentAccountForm } from "./PaymentAccountForm";
 import { PaymentAccountBindingControl } from "./PaymentAccountBindingControl";
@@ -69,6 +69,7 @@ export function StoreInventory({
     l = useStoreText(),
     router = useRouter(),
     params = useSearchParams();
+  const refreshStore = useStoreRefresh();
   const get = (key: string) => params.get(key) ?? "";
   const tab = get("tab");
   const [ids, select] = useState<string[]>([]),
@@ -103,7 +104,7 @@ export function StoreInventory({
   const [kind, setKind] = useState("TOPUP");
   function go(values: Record<string, string>, keep = false) {
     const q = new URLSearchParams(params);
-    q.delete("posted");
+
     if (!keep) {
       q.delete("page");
       select([]);
@@ -120,10 +121,12 @@ export function StoreInventory({
     go({ tab, item, service }, true);
   }
   function done() {
-    open("");
-    select([]);
-    setMessage(t.common.saved);
-    router.refresh();
+    setError("");
+    startRefresh(() => {
+      select([]);
+      refreshStore(true);
+      setMessage(t.common.saved);
+    });
   }
   async function submit(payload: object, stay = false) {
     setPosting(true);
@@ -131,10 +134,9 @@ export function StoreInventory({
     setMessage("");
     try {
       await paymentAccountRequest(operationsPath, t.admin.actionFailed, "POST", payload);
-      if (stay && a) {
-        // Navigate once per submitted version so the ledger cannot reuse its pre-write snapshot.
+      if (stay) {
         startRefresh(() => {
-          go({ posted: a.updatedAt }, true);
+          refreshStore();
           setMessage(t.common.saved);
         });
       } else done();
