@@ -53,7 +53,7 @@ export function AdminAiAccountInventory({ initial }: { initial: AdminAiAccountIn
           ))}
         </div>
       )}
-      <AdminAiAccountCreate platforms={platforms.map(([, item]) => item.platform)} products={products} onSaved={refreshInventory} />
+      <AdminAiAccountCreate mailboxes={inventory.mailboxOptions} platforms={platforms.map(([, item]) => item.platform)} products={products} onSaved={refreshInventory} />
 
       <form className="card filter-bar ai-account-filters" method="get">
         <div>
@@ -94,6 +94,7 @@ export function AdminAiAccountInventory({ initial }: { initial: AdminAiAccountIn
           <article key={account.id} className="card ai-account-row" aria-label={account.accountRef}>
             <div className="ai-account-identity">
               <h2>{account.accountRef}</h2>
+              {account.mailboxId && <Link className="text-link" href={"/admin/mailboxes?item="+account.mailboxId}>查看邮箱</Link>}
               <div className="row">
                 <span className="muted">{account.platform}</span>
                 <span className="badge badge-example">{stockStatus === "IN_STOCK" && account.orderItemId ? messages.reserveStatus : messages.stockStatus[stockStatus]}</span>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import {serviceFor} from "@/lib/mailbox-service";
 import { useDict } from "@/components/LocaleProvider";
 import { useClientReady } from "./useClientReady";
 import type { AiAccountCheckStatus, AiAccountStockStatus } from "@/lib/ai-accounts";
@@ -19,13 +20,16 @@ async function saveAccount(path: string, method: "POST" | "PATCH", body: object,
 
 type StockProduct = { id: string; name: string };
 
-export function AdminAiAccountCreate({ platforms, products, onSaved }: {
+export function AdminAiAccountCreate({ mailboxes, platforms, products, onSaved }: {
+  mailboxes: {email:string;accounts:{mailboxService:string|null}[]}[];
   platforms: string[];
   products: StockProduct[];
   onSaved: () => Promise<void>;
 }) {
   const t = useDict();
   const messages = t.admin.aiAccounts;
+  const [platform,setPlatform]=useState("");
+  const service=serviceFor(platform);
   const ready = useClientReady();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -45,7 +49,7 @@ export function AdminAiAccountCreate({ platforms, products, onSaved }: {
         accountRef: fields.get("accountRef"),
         productId: fields.get("productId") || null,
       }, t.admin.actionFailed);
-      form.reset();
+      form.reset();setPlatform("");
       setSaved(true);
       await onSaved().catch(() => setError(t.admin.actionRefreshFailed));
     } catch (problem) {
@@ -59,7 +63,7 @@ export function AdminAiAccountCreate({ platforms, products, onSaved }: {
     <form className="card filter-bar ai-account-create" onSubmit={submit} method="post" aria-label={messages.newAccount}>
       <div>
         <label className="label" htmlFor="ai-new-platform">{messages.platform}</label>
-        <input id="ai-new-platform" className="input" name="platform" list="ai-platform-options" maxLength={60} required />
+        <input id="ai-new-platform" className="input" name="platform" onChange={e=>setPlatform(e.target.value)} list="ai-platform-options" maxLength={60} required />
         <datalist id="ai-platform-options">
           {platforms.map((platform) => <option key={platform} value={platform} />)}
         </datalist>
@@ -67,10 +71,11 @@ export function AdminAiAccountCreate({ platforms, products, onSaved }: {
       <div>
         <label className="label" htmlFor="ai-new-reference">{messages.accountRef}</label>
         <input
-          id="ai-new-reference" className="input" name="accountRef" placeholder={messages.refPlaceholder}
+          list={service?"free-mailboxes":undefined} id="ai-new-reference" className="input" name="accountRef" placeholder={messages.refPlaceholder}
           autoComplete="off" maxLength={180} required
         />
       </div>
+      {service&&<datalist id="free-mailboxes">{mailboxes.filter(m=>!m.accounts.some(a=>a.mailboxService===service)).map(m=><option key={m.email} value={m.email}/>)}</datalist>}
       {products.length > 0 && (
         <label className="label">
           {messages.linkedProduct}

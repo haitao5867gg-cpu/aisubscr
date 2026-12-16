@@ -43,10 +43,12 @@ for (const width of [1280, 390]) {
     const paymentAccounts = "/admin/payment-accounts";
     if (process.env.AISUBSCR_ENV === "staging") {
       expect(paths).toContain(paymentAccounts);
+      expect(paths).toContain("/admin/mailboxes");
     } else {
       expect(paths).not.toContain(paymentAccounts);
+      expect(paths).not.toContain("/admin/mailboxes");
     }
-    expect(paths.filter((path) => path !== paymentAccounts)).toHaveLength(13);
+    expect(paths.filter((path) => path !== paymentAccounts && path !== "/admin/mailboxes")).toHaveLength(13);
     for (const path of paths) await visit(path);
 
     await visit("/admin/orders");

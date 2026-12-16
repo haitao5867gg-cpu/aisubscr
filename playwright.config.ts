@@ -16,7 +16,7 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: `mkdir -p /tmp/aisubscr-e2e && rm -f /tmp/aisubscr-e2e/test.db /tmp/aisubscr-e2e/test.db-journal && npx prisma migrate deploy && npx tsx e2e/seed.ts && npx next start -H 127.0.0.1 -p ${E2E_PORT}`,
+    command: `mkdir -p /tmp/aisubscr-e2e && rm -f /tmp/aisubscr-e2e/test.db /tmp/aisubscr-e2e/test.db-journal && touch /tmp/aisubscr-e2e/test.db && npx prisma migrate deploy && npx tsx e2e/seed.ts && npx next start -H 127.0.0.1 -p ${E2E_PORT}`,
     url: `${E2E_BASE_URL}/api/health`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

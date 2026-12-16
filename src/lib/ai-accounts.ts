@@ -1,6 +1,8 @@
 import type { AiAccount, Prisma } from "@prisma/client";
 import { z } from "zod";
 import { writeAudit, type AuditActor } from "./audit";
+import { serviceFor } from "./mailbox-service";
+import { isStaging } from "./site";
 import { prisma } from "./db";
 
 export const aiAccountStockStatus = z.enum(["IN_STOCK", "SOLD"]);
@@ -74,8 +76,12 @@ export function createAiAccount(input: z.infer<typeof aiAccountCreate>, actor: A
       where: { platformKey },
       select: { platform: true },
     });
+    const mailbox=isStaging()?await tx.mailbox.findUnique({where:{email:aiAccountRefKey(input.accountRef)}}):null
+    const service=serviceFor(platformKey)
+    if(mailbox && (!service || mailbox.archived || mailbox.ownerId || mailbox.health!=="ACTIVE"))throw new Error("MAILBOX_UNAVAILABLE")
     const account = await tx.aiAccount.create({
       data: {
+        ...(mailbox?{mailboxId:mailbox.id,mailboxService:service}:{}),
         platform: existingPlatform?.platform ?? input.platform,
         platformKey,
         accountRef: input.accountRef,
@@ -90,6 +96,10 @@ export function createAiAccount(input: z.infer<typeof aiAccountCreate>, actor: A
       targetId: account.id,
       after: auditSnapshot(account),
     });
+    if(mailbox){
+      await tx.mailbox.update({where:{id:mailbox.id},data:{registering:false}})
+      await writeAudit(tx,{...actor,action:"mailbox.link",targetType:"mailbox",targetId:mailbox.id,note:account.id})
+    }
     return account;
   });
 }
@@ -110,7 +120,7 @@ export function editAiAccount(id: string, input: z.infer<typeof aiAccountAdminEd
       action = "ai_account.product";
       data = { product: input.productId ? { connect: { id: input.productId } } : { disconnect: true }, stockChangedAt: now };
     } else if ("stockStatus" in input) {
-      if (previous.orderItemId) return { kind: "allocated" } as const;
+      if (previous.orderItemId || previous.mailboxId) return { kind: "allocated" } as const;
       if (previous.stockStatus === input.stockStatus) return { kind: "ok", account: previous } as const;
       action = "ai_account.stock";
       data = { stockStatus: input.stockStatus, stockChangedAt: now };

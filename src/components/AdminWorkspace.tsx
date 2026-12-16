@@ -25,6 +25,7 @@ export function AdminWorkspace({
     { href: "/admin/orders", label: t.admin.orders },
     { href: "/admin/products", label: t.admin.products },
     { href: "/admin/ai-accounts", label: t.admin.aiAccounts.title },
+    ...(paymentAccountsEnabled ? [{href:"/admin/mailboxes",label:"邮箱管理"}] : []),
     ...(paymentAccountsEnabled ? [{ href: "/admin/payment-accounts", label: t.admin.paymentAccounts.title }] : []),
     { href: "/admin/users", label: t.admin.users },
     { href: "/admin/audit", label: t.admin.audit },

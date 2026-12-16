@@ -73,7 +73,7 @@ export async function readAdminAiAccountInventory(params: AiAccountInventoryPara
     skip: (page - 1) * PAGE_SIZE,
     take: PAGE_SIZE,
     select: {
-      id: true, platform: true, accountRef: true, productId: true, orderItemId: true,
+      mailboxId:true,id: true, platform: true, accountRef: true, productId: true, orderItemId: true,
       stockStatus: true, checkStatus: true, checkedAt: true, checkSource: true,
       product: { select: { name: true } }, orderItem: { select: { orderId: true } },
     },
@@ -112,6 +112,10 @@ export async function readAdminAiAccountInventory(params: AiAccountInventoryPara
     requestQuery: search(page),
     previousHref: page > 1 ? "/admin/ai-accounts?" + search(page - 1) : undefined,
     nextHref: page < totalPages ? "/admin/ai-accounts?" + search(page + 1) : undefined,
+    mailboxOptions: isStaging()?await prisma.mailbox.findMany({
+      where:{health:"ACTIVE",ownerId:null,archived:false,deliveredAt:null},
+      select:{email:true,accounts:{select:{mailboxService:true}}},orderBy:{email:"asc"}
+    }):[],
     checkerEnabled: (process.env.AI_ACCOUNT_CHECK_TOKEN?.trim().length ?? 0) >= 32,
   };
 }
