@@ -63,7 +63,7 @@ export function StoreInventory({
 }: {
   data: Inventory;
   account: PaymentAccountDetails | null;
-  entries: PaymentEntry[];
+  entries: (PaymentEntry & { giftCard: { id: string; stockNo: string } | null })[];
   history: Audit[];
 }) {
   const t = useDict(),
@@ -704,7 +704,14 @@ export function StoreInventory({
                     {m.balance} {e.balance} {e.currency}
                   </div>
                   <div>
-                    {e.aiRef} {e.note}
+                    {e.aiRef}{" "}
+                    {e.giftCard ? (
+                      <Link className="text-link" href={resourceUrl("gift", e.giftCard.id)}>
+                        礼品卡 {e.giftCard.stockNo} ›
+                      </Link>
+                    ) : (
+                      e.note
+                    )}
                   </div>
                   <small suppressHydrationWarning>
                     {e.createdAt.toLocaleString()} · {e.actorEmail}

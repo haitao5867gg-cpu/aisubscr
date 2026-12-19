@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { ResourceInventory, ResourceRow } from "@/lib/operations/inventory";
 import {
   businessDate,
+  effectiveStatus,
   resourceNames,
   resourceStates,
   resourceUrl,
@@ -580,6 +581,114 @@ export function Redeem({ data, save, busy, close }: Props) {
         </button>
         <button className="btn btn-primary" disabled={busy || !account}>
           {credit ? "确认登记并入账" : "确认补录，不入账"}
+        </button>
+      </footer>
+    </form>
+  );
+}
+
+export function BackfillIp({ data, save, busy, close }: Props) {
+  const ip = data.selected;
+  const [query, search] = useState(""),
+    [type, filter] = useState(""),
+    [selected, choose] = useState<string[]>([]);
+  const key = (r: ResourceInventory["unassigned"][number]) => r.target + "-" + r.id;
+  const chosen = data.unassigned.filter((r) => selected.includes(key(r)));
+  const results = data.unassigned.filter(
+    (r) =>
+      (!type || r.target === type) &&
+      (r.name + " " + r.hint).toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  if (ip?.kind !== "ip") return null;
+  return (
+    <form
+      method="post"
+      className="stack"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (
+          !chosen.length ||
+          busy ||
+          !confirm("确认将 " + ip.address + " 补录到选中的 " + chosen.length + " 条记录？")
+        )
+          return;
+        save({
+          op: "ip.backfill",
+          id: ip.id,
+          version: ip.version,
+          records: chosen.map((r) => ({ target: r.target, id: r.id, updatedAt: r.updatedAt.toISOString() })),
+        });
+      }}
+    >
+      <p className="ops-info">
+        出口 IP　<strong>{ip.address}</strong> · {resourceStates[effectiveStatus(ip)]}
+        <br />
+        只显示尚未填写注册 IP 的记录。请选择当时确实使用此出口的账号，已登记的 IP 不会被覆盖。
+      </p>
+      <div className="ops-fields">
+        <input
+          type="search"
+          aria-label="搜索未登记账号"
+          className="input"
+          placeholder="搜索账号或批次"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
+        <select className="input" aria-label="账号类别" value={type} onChange={(e) => filter(e.target.value)}>
+          <option value="">全部类别</option>
+          <option value="mailbox">邮箱</option>
+          <option value="payment_account">苹果与谷歌账号</option>
+          <option value="ai_account">AI 账号</option>
+        </select>
+      </div>
+      {results.length ? (
+        <div className="ops-group ops-candidates">
+          {results.map((r) => (
+            <label key={key(r)} className="ops-list-item">
+              <span>
+                {r.name}
+                <small>{r.hint}</small>
+              </span>
+              <input
+                type="checkbox"
+                checked={selected.includes(key(r))}
+                disabled={busy || (selected.length >= 50 && !selected.includes(key(r)))}
+                onChange={(e) =>
+                  choose(e.target.checked ? [...selected, key(r)] : selected.filter((k) => k !== key(r)))
+                }
+              />
+            </label>
+          ))}
+        </div>
+      ) : (
+        <p className="muted">{data.unassigned.length ? "没有匹配的账号" : "所有记录都已登记注册 IP"}</p>
+      )}
+      {selected.length > 0 && (
+        <details className="ops-group">
+          <summary>核对已选记录 · {chosen.length} / 50</summary>
+          {chosen.map((r) => (
+            <div className="ops-list-item" key={key(r)}>
+              <div>
+                {r.name}
+                <small>{r.hint}</small>
+              </div>
+              <button
+                className="text-link"
+                type="button"
+                onClick={() => choose(selected.filter((k) => k !== key(r)))}
+              >
+                移除
+              </button>
+            </div>
+          ))}
+        </details>
+      )}
+      <footer className="ops-foot">
+        <button type="button" className="btn btn-secondary" disabled={busy} onClick={close}>
+          取消
+        </button>
+        <button className="btn btn-primary" type="submit" disabled={busy || !selected.length}>
+          确认补录 {selected.length} 条
         </button>
       </footer>
     </form>

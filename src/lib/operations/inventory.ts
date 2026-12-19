@@ -114,6 +114,44 @@ function searchTerms(r: ResourceRow) {
   }
 }
 
+async function withoutRegistrationIp() {
+  const where = { registrationIpId: null };
+  const select = { id: true, updatedAt: true } as const;
+  const [boxes, stores, accounts] = await prisma.$transaction([
+    prisma.mailbox.findMany({
+      where,
+      select: { ...select, email: true, batch: true, archived: true, deliveredAt: true },
+      orderBy,
+    }),
+    prisma.paymentAccount.findMany({
+      where,
+      select: { ...select, email: true, provider: true, region: true },
+      orderBy,
+    }),
+    prisma.aiAccount.findMany({ where, select: { ...select, accountRef: true, platform: true }, orderBy }),
+  ]);
+  return [
+    ...boxes.map((b) => ({
+      ...b,
+      target: "mailbox" as const,
+      name: b.email,
+      hint: "邮箱 · " + b.batch + (b.archived ? " · 已归档" : b.deliveredAt ? " · 已模拟交付" : ""),
+    })),
+    ...stores.map((a) => ({
+      ...a,
+      target: "payment_account" as const,
+      name: a.email,
+      hint: (a.provider === "APPLE" ? "苹果账号" : "谷歌账号") + (a.region ? " · " + a.region : ""),
+    })),
+    ...accounts.map((a) => ({
+      ...a,
+      target: "ai_account" as const,
+      name: a.accountRef,
+      hint: "AI 账号 · " + a.platform,
+    })),
+  ];
+}
+
 export async function resourceInventory(kind: ResourceKind, params: InventoryParams) {
   const query = param(params, "q"),
     status = param(params, "status"),
@@ -122,7 +160,7 @@ export async function resourceInventory(kind: ResourceKind, params: InventoryPar
   const all = await allRows(kind);
   if (kind === "ip" || kind === "phone" || kind === "recovery")
     all.sort((a, b) => Number(b.status === "RISK") - Number(a.status === "RISK"));
-  const selected = all.find((r) => r.id === item);
+  const selected = tab === "new" ? undefined : all.find((r) => r.id === item);
   const counts: Record<string, number> = { ALL: all.length };
   const balances = new Map<string, Prisma.Decimal>();
   let linked = 0,
@@ -151,7 +189,7 @@ export async function resourceInventory(kind: ResourceKind, params: InventoryPar
   const pageSize = 20,
     totalPages = Math.max(1, Math.ceil(matches.length / pageSize)),
     page = Math.min(totalPages, parseListPage(params.page));
-  const [groups, history, cards, apples] = await Promise.all([
+  const [groups, history, cards, apples, unassigned] = await Promise.all([
     selected ? linkedRecords(kind, selected.id) : [],
     selected
       ? prisma.auditLog.findMany({
@@ -179,6 +217,7 @@ export async function resourceInventory(kind: ResourceKind, params: InventoryPar
           },
         })
       : [],
+    selected?.kind === "ip" && tab === "backfill" ? withoutRegistrationIp() : [],
   ]);
   const accounts =
     selected?.kind === "gift"
@@ -199,6 +238,7 @@ export async function resourceInventory(kind: ResourceKind, params: InventoryPar
     selected,
     tab,
     groups,
+    unassigned,
     cards,
     accounts,
     history: history.map(({ afterJson, ...h }) => ({

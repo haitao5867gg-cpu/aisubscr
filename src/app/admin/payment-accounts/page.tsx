@@ -23,7 +23,11 @@ export default async function Page({
   if (id && !account) notFound();
   const ledger =
     id && params.tab === "ledger"
-      ? await prisma.paymentEntry.findMany({ where: { accountId: id }, orderBy: { id: "desc" } })
+      ? await prisma.paymentEntry.findMany({
+          where: { accountId: id },
+          orderBy: { id: "desc" },
+          include: { giftCard: { select: { id: true, stockNo: true } } },
+        })
       : [];
   const history =
     id && params.tab === "history"

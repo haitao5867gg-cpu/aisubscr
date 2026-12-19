@@ -249,6 +249,39 @@ it("does not leak or drop an existing phone when saving an unrelated change", as
   });
 });
 
+it("backfills only selected blank IPs in a single audited transaction and rejects stale batches", async () => {
+  const id = await add({ op: "ip.create", ...proxy, address: "203.0.113.176" });
+  const box = await prisma.mailbox.create({ data: { email: email(), batch: "legacy" } });
+  const storeId = await addStore();
+  const a = await createAiAccount({ platform: "GPT", accountRef: email() }, actor);
+  const candidates = async () => {
+    const data = await resourceInventory("ip", { item: id, tab: "backfill" });
+    return data.unassigned
+      .filter((row) => [box.id, storeId, a.id].includes(row.id))
+      .map(({ target, id, updatedAt }) => ({ target, id, updatedAt: updatedAt.toISOString() }));
+  };
+  const records = await candidates();
+  expect(records).toHaveLength(3);
+  const batch = { op: "ip.backfill", id, version: 0, records };
+  await prisma.aiAccount.update({ where: { id: a.id }, data: { updatedAt: new Date(+a.updatedAt + 1000) } });
+  await expect(act(batch)).rejects.toThrow("本批未保存");
+  expect(await prisma.mailbox.count({ where: { registrationIpId: id } })).toBe(0);
+  expect(await prisma.paymentAccount.count({ where: { registrationIpId: id } })).toBe(0);
+  await act({ ...batch, records: await candidates() });
+  expect(await candidates()).toHaveLength(0);
+  expect((await linkedRecords("ip", id)).slice(0, 3).map((group) => group.rows.length)).toEqual([1, 1, 1]);
+  const current = await prisma.mailbox.findUniqueOrThrow({ where: { id: box.id } });
+  await expect(
+    act({
+      ...batch,
+      records: [{ target: "mailbox", id: box.id, updatedAt: current.updatedAt.toISOString() }],
+    }),
+  ).rejects.toThrow("本批未保存");
+  expect(
+    await prisma.auditLog.count({ where: { targetType: "ip", targetId: id, action: "ip.backfill" } }),
+  ).toBe(1);
+});
+
 it("only permits an explicit IP correction after mailbox delivery without reopening access", async () => {
   const box = await prisma.mailbox.create({
     data: { email: email(), deliveredAt: new Date(), health: "ACTIVE", batch: "past" },

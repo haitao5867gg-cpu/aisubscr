@@ -15,7 +15,7 @@ import {
 } from "@/lib/operations/shared";
 import { Drawer, Status, Empty, sendResource } from "./Controls";
 import { Icon } from "./Icon";
-import { ResourceEditor, Redeem } from "./ResourceEditor";
+import { ResourceEditor, Redeem, BackfillIp } from "./ResourceEditor";
 
 const config = {
   ip: {
@@ -240,6 +240,11 @@ function Details({
       <div className="ops-spread">
         <Status value={effectiveStatus(r)} />
         <div className="ops-bar">
+          {r.kind === "ip" && (
+            <button className="btn btn-secondary" onClick={() => open("backfill", r.id)}>
+              补录关联账号
+            </button>
+          )}
           {r.status !== "REDEEMED" && (
             <button className="btn btn-secondary" onClick={() => open("edit", r.id)}>
               编辑资料
@@ -432,7 +437,9 @@ export function ResourceConsole({ data: d }: { data: ResourceInventory }) {
           ? body.mode === "CREDIT"
             ? "已登记兑换，苹果余额及流水已更新"
             : "已补录历史兑换，余额未变动"
-          : "已保存",
+          : body.op === "ip.backfill"
+            ? "已补录 " + body.records.length + " 条注册 IP"
+            : "已保存",
       );
     } catch (e) {
       fail(e instanceof Error ? e.message : "保存失败");
@@ -603,7 +610,17 @@ export function ResourceConsole({ data: d }: { data: ResourceInventory }) {
       {(r || isNew) && (
         <Drawer
           key={kind + tab + r?.id + r?.version}
-          title={isNew ? "新增" + name : editing ? "编辑" + name : tab === "redeem" ? "登记兑换" : title(r!)}
+          title={
+            isNew
+              ? "新增" + name
+              : editing
+                ? "编辑" + name
+                : tab === "redeem"
+                  ? "登记兑换"
+                  : tab === "backfill"
+                    ? "补录关联账号"
+                    : title(r!)
+          }
           close={() => open()}
           busy={busy}
         >
@@ -619,6 +636,8 @@ export function ResourceConsole({ data: d }: { data: ResourceInventory }) {
           )}
           {isNew || editing ? (
             <ResourceEditor data={d} save={save} close={() => open(r ? "detail" : "", r?.id)} busy={busy} />
+          ) : tab === "backfill" && r?.kind === "ip" ? (
+            <BackfillIp data={d} save={save} close={() => open("detail", r.id)} busy={busy} />
           ) : tab === "redeem" ? (
             <Redeem data={d} save={save} close={() => open("detail", r?.id)} busy={busy} />
           ) : (

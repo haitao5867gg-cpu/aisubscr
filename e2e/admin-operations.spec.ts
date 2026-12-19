@@ -101,6 +101,20 @@ test("links registration resources and traces a flagged IP across the account ch
   await expect(sheet.getByText(apple, { exact: true })).toBeVisible();
   await expect(sheet.getByText(email, { exact: true })).toBeVisible();
   await expect(sheet.getByText("GPT · " + email, { exact: true })).toBeVisible();
+  const legacy = "legacy-" + email;
+  const imported = await page.request.post("/api/admin/mailboxes", {
+    data: { op: "create", batch: "待补录", rows: [{ email: legacy }] },
+  });
+  expect(imported.ok()).toBe(true);
+  await button(page, "补录关联账号").click();
+  await sheet.getByRole("searchbox", { name: "搜索未登记账号" }).fill(legacy);
+  await sheet.getByRole("checkbox", { name: new RegExp("legacy-ops-") }).check();
+  page.once("dialog", (dialog) => dialog.accept());
+  await button(page, "确认补录 1 条").click();
+  await expect(sheet.getByText(legacy, { exact: true })).toBeVisible();
+  await sheet.getByRole("button", { name: "邮箱 2", exact: true }).click();
+  await expect(sheet.getByText("GPT · " + email, { exact: true })).toHaveCount(0);
+  await expect(sheet.getByText(email, { exact: true })).toBeVisible();
   await button(page, "编辑资料").click();
   await field(page, "状态").selectOption("RISK");
   await button(page, "保存修改").click();
@@ -174,7 +188,10 @@ test("records a credit card purchase and one gift credit, with masked data and r
   await sheet.getByRole("link", { name: email, exact: true }).click();
   await expect(sheet.getByRole("heading", { name: /24.05 USD/ })).toBeVisible();
   await expect(sheet.getByText("充值 · +20.25 USD")).toHaveCount(1);
-  await page.goto("/admin/funding?kind=gift&item=" + id);
+  await sheet.getByRole("link", { name: /礼品卡 GC-/ }).click();
+  await expect(page).toHaveURL(
+    (url) => url.pathname === "/admin/funding" && url.searchParams.get("item") === id,
+  );
   await expect(sheet.getByRole("link", { name: email, exact: true })).toBeVisible();
   await expect(sheet.getByRole("button", { name: "查看兑换编号" })).toHaveCount(0);
   await close(page);

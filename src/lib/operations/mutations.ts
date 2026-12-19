@@ -39,9 +39,46 @@ async function correctIp(tx: Tx, actor: AuditActor, input: Operation<"ip.correct
   return { id };
 }
 
+// A reviewed batch can only fill gaps. A concurrent edit invalidates the whole selection.
+async function backfill(tx: Tx, actor: AuditActor, input: Operation<"ip.backfill">) {
+  const { id, version, records } = input;
+  const ip = await tx.proxyExit.findUnique({ where: { id, version }, select: { id: true } });
+  if (!ip) throw new ResourceError(stale);
+  for (const row of records) {
+    const updatedAt = new Date(row.updatedAt);
+    const change = {
+      where: { id: row.id, updatedAt, registrationIpId: null },
+      data: { registrationIpId: id, updatedAt: new Date(Math.max(Date.now(), +updatedAt + 1)) },
+    };
+    const saved =
+      row.target === "mailbox"
+        ? await tx.mailbox.updateMany(change)
+        : row.target === "ai_account"
+          ? await tx.aiAccount.updateMany(change)
+          : await tx.paymentAccount.updateMany(change);
+    if (saved.count !== 1) throw new ResourceError("部分账号已变更或已登记 IP，本批未保存，请刷新核对");
+    await writeAudit(tx, {
+      ...actor,
+      action: row.target + ".registration",
+      targetType: row.target,
+      targetId: row.id,
+      before: { registrationIpId: null },
+      after: { registrationIpId: id },
+    });
+  }
+  await writeAudit(tx, {
+    ...actor,
+    action: "ip.backfill",
+    targetType: "ip",
+    targetId: id,
+    after: { records: records.map((r) => ({ target: r.target, id: r.id })) },
+  });
+  return { id };
+}
+
 type ResourceWrite = Exclude<
   Mutation,
-  Operation<"ip.correct" | "gift.redeem" | "phone.reveal" | "gift.reveal">
+  Operation<"ip.correct" | "ip.backfill" | "gift.redeem" | "phone.reveal" | "gift.reveal">
 >;
 async function persist(tx: Tx, input: ResourceWrite) {
   const select = { id: true };
@@ -119,6 +156,7 @@ async function persist(tx: Tx, input: ResourceWrite) {
 
 async function save(tx: Tx, input: Mutation, actor: AuditActor) {
   if (input.op === "ip.correct") return correctIp(tx, actor, input);
+  if (input.op === "ip.backfill") return backfill(tx, actor, input);
   if (input.op === "gift.redeem") return redeem(tx, actor, input);
   const targetType = input.op.split(".")[0];
   if (input.op === "phone.reveal" || input.op === "gift.reveal") {

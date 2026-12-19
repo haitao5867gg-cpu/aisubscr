@@ -77,6 +77,20 @@ export const resourceMutation = z.discriminatedUnion("op", [
   }),
   z.strictObject({ op: z.literal("ip.edit"), ...ip, ...version }),
   z.strictObject({
+    op: z.literal("ip.backfill"),
+    ...version,
+    records: z
+      .array(
+        z.strictObject({
+          target: z.enum(["mailbox", "ai_account", "payment_account"]),
+          id: resourceId,
+          updatedAt: z.iso.datetime(),
+        }),
+      )
+      .min(1)
+      .max(50),
+  }),
+  z.strictObject({
     op: z.literal("ip.correct"),
     target: z.enum(["mailbox", "ai_account", "payment_account"]),
     id: resourceId,

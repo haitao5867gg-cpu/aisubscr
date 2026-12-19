@@ -44,7 +44,9 @@ export function inboxKey(value: string) {
 export const resourceActions: Record<string, string> = {
   "ip.create": "录入代理 IP",
   "ip.edit": "修改代理 IP",
-  "ip.correct": "补录注册 IP",
+  "ip.backfill": "补录历史注册 IP",
+  "payment_account.registration": "修改注册 IP",
+  "ai_account.subscription": "更新平台订阅日期",
   "phone.create": "录入手机号",
   "phone.edit": "修改手机号",
   "phone.reveal": "查看手机号",

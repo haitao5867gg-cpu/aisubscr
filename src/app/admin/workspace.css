@@ -1487,3 +1487,24 @@ html:not(.dark) .ops-root {
     padding-inline: 10px;
   }
 }
+html.dark .ops-root .btn-danger {
+  color: var(--primary-foreground);
+}
+.ops-candidates {
+  max-height: 45dvh;
+  overflow: auto;
+}
+.ops-candidates label {
+  cursor: pointer;
+}
+.ops-candidates label:first-child {
+  border: 0;
+}
+.ops-candidates label:has(input:checked) {
+  background: var(--primary-tint);
+}
+.ops-candidates input {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
