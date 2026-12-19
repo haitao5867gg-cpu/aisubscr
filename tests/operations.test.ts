@@ -106,6 +106,7 @@ it("gates choices, writes and reveals by environment, role and origin", async ()
   expect((await write(card)).status).toBe(404);
   vi.stubEnv("AISUBSCR_ENV", "staging");
   expect((await read()).status).toBe(401);
+  expect((await GET(jsonRequest(path + "?inventory=gift"))).status).toBe(401);
   const password = "local-admin-password";
   await prisma.user.update({
     where: { id: actor.actorId },
@@ -117,6 +118,12 @@ it("gates choices, writes and reveals by environment, role and origin", async ()
   await prisma.user.update({ where: { id: actor.actorId }, data: { role: "ADMIN" } });
   await signIn();
   expect((await read()).headers.get("cache-control")).toContain("no-store");
+  expect((await GET(jsonRequest(path + "?inventory=unknown"))).status).toBe(400);
+  const inventory = await GET(jsonRequest(path + "?inventory=gift"));
+  expect(inventory.status).toBe(200);
+  expect(inventory.headers.get("cache-control")).toContain("no-store");
+  expect(await inventory.json()).toMatchObject({ kind: "gift" });
+  expect((await GET(jsonRequest(path + "?inventory=card&item=missing"))).status).toBe(404);
   expect((await write(card, { origin: "https://other.example.invalid" })).status).toBe(403);
   expect((await write({ ...card, pan: "unwanted" })).status).toBe(400);
   expect((await write({ ...card, label: "1234 5678 1234 5678" })).status).toBe(400);

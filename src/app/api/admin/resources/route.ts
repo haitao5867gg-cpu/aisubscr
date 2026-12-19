@@ -5,8 +5,23 @@ import { registrationChoices } from "@/lib/operations/registration";
 import { resourceMutation } from "@/lib/operations/input";
 import { mutateResource } from "@/lib/operations/mutations";
 
+import { resourceInventory } from "@/lib/operations/inventory";
+import { resourceNames, type ResourceKind } from "@/lib/operations/shared";
+
 export function GET(req: NextRequest) {
   return withPaymentAccountAdmin(async () => {
+    const kind = req.nextUrl.searchParams.get("inventory");
+    if (kind !== null) {
+      if (!Object.hasOwn(resourceNames, kind))
+        return NextResponse.json({ error: "无效的资源类型" }, { status: 400 });
+      const data = await resourceInventory(
+        kind as ResourceKind,
+        Object.fromEntries(req.nextUrl.searchParams),
+      );
+      if (req.nextUrl.searchParams.get("item") && !data.selected)
+        return NextResponse.json({ error: "记录不存在，请刷新列表" }, { status: 404 });
+      return NextResponse.json(data);
+    }
     const group = req.nextUrl.searchParams.get("choices");
     return NextResponse.json(
       await registrationChoices(group === "phone" || group === "recovery" ? group : "ip"),

@@ -18,6 +18,7 @@ const field = (page: Page, name: string) => drawer(page).getByLabel(name);
 async function close(page: Page) {
   await drawer(page).getByRole("button", { name: "关闭", exact: true }).click();
   await expect(drawer(page)).toHaveCount(0);
+  await expect(page).toHaveURL((url) => !url.searchParams.has("tab") && !url.searchParams.has("item"));
 }
 async function fits(page: Page) {
   for (const width of [320, 390, 1280]) {
@@ -34,7 +35,7 @@ test("links registration resources and traces a flagged IP across the account ch
   page,
 }, info) => {
   const suffix = Date.now(),
-    ip = "203.0.113." + (190 + info.retry),
+    ip = "203.0.113." + (190 + 2 * info.repeatEachIndex + info.retry),
     email = "ops-" + suffix + "@example.invalid",
     recovery = "recovery-" + suffix + "@example.invalid",
     apple = "store-" + email;
@@ -48,7 +49,7 @@ test("links registration resources and traces a flagged IP across the account ch
   await close(page);
   await page.getByRole("link", { name: "手机号", exact: true }).click();
   await button(page, "新增手机号").click();
-  const number = "+120255501" + (40 + info.retry);
+  const number = "+120255501" + (40 + 2 * info.repeatEachIndex + info.retry);
   await drawer(page).getByLabel("国际手机号").fill(number);
   await field(page, "号码名称").fill("北美测试");
   await field(page, "国家或地区").fill("美国");
@@ -157,7 +158,7 @@ test("records a credit card purchase and one gift credit, with masked data and r
   const accountId = (await added.json()).id;
   await page.goto("/admin/funding?kind=card");
   await button(page, "新增信用卡").click();
-  await field(page, "卡片名称").fill("采购卡 " + info.retry);
+  await field(page, "卡片名称").fill("采购卡 " + info.repeatEachIndex + "-" + info.retry);
   await field(page, "发卡机构").fill("Fixture bank");
   await field(page, "卡片尾号").fill("0191");
   await button(page, "保存信用卡").click();

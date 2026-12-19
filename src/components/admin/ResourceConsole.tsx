@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, useEffect, useTransition, useRef, type ReactNode } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
+import { useClientReady } from "../useClientReady";
 import { formatShanghai } from "@/lib/admin-stats";
 import type { ResourceInventory, ResourceRow } from "@/lib/operations/inventory";
 import type { Mutation } from "@/lib/operations/input";
@@ -393,17 +394,21 @@ function Insights({ data: d }: { data: ResourceInventory }) {
   );
 }
 
-export function ResourceConsole({ data: d }: { data: ResourceInventory }) {
+export function ResourceConsole({ data }: { data: ResourceInventory }) {
   const router = useRouter(),
     params = useSearchParams();
+  const ready = useClientReady();
+  const [d, setInventory] = useState(data);
+  const activeRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => activeRequest.current?.abort(), []);
   const [posting, wait] = useState(false),
-    [pending, start] = useTransition(),
+    [pending, loading] = useState(false),
     [error, fail] = useState(""),
     [notice, tell] = useState("");
   const { kind, selected: r, tab } = d,
     info = config[kind],
     name = resourceNames[kind],
-    busy = posting || pending;
+    busy = posting || pending || !ready;
   const isFunding = funding.includes(kind),
     isNew = tab === "new",
     editing = tab === "edit" && r?.status !== "REDEEMED";
@@ -414,14 +419,61 @@ export function ResourceConsole({ data: d }: { data: ResourceInventory }) {
       else q.delete(k);
     return (isFunding ? "/admin/funding" : "/admin/resources") + "?" + q;
   }
-  function open(view = "", id = "", message = "") {
+  async function open(view = "", id = "", message = "") {
+    activeRequest.current?.abort();
     fail("");
-    tell(message);
-    start(() =>
-      router.replace(href({ tab: view, item: id, ...(message ? { rev: crypto.randomUUID() } : {}) }), {
-        scroll: false,
-      }),
-    );
+    tell("");
+    const url = href({ tab: view, item: id, rev: "" });
+    // Keep the filtered list and drawer in the same snapshot. Dismiss locally
+    // and ignore responses superseded by newer actions.
+    if (!view || (view === "new" && kind !== "gift")) {
+      setInventory({
+        ...d,
+        tab: view,
+        selected: undefined,
+        history: [],
+        groups: [],
+        accounts: [],
+        cards: [],
+        unassigned: [],
+      });
+      window.history.replaceState(null, "", url);
+      loading(false);
+      return;
+    }
+    const controller = new AbortController();
+    activeRequest.current = controller;
+    loading(true);
+    try {
+      const query = new URL(url, window.location.href).searchParams;
+      query.set("inventory", kind);
+      const response = await fetch("/api/admin/resources?" + query, {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new Error("读取失败，请刷新后重试");
+      const next: ResourceInventory = JSON.parse(await response.text(), (key, value) =>
+        typeof value === "string" &&
+        ["updatedAt", "createdAt", "deliveredAt", "verifiedAt", "redeemedAt"].includes(key)
+          ? new Date(value)
+          : value,
+      );
+      if (controller.signal.aborted) return;
+      if (next.kind !== kind || (id && next.selected?.id !== id)) throw new Error("记录已变更，请刷新");
+      setInventory(next);
+      tell(message);
+      window.history.replaceState(null, "", url);
+    } catch (e) {
+      if (controller.signal.aborted) return;
+      if (message) {
+        // Never leave a submit-ready stale form after a committed write.
+        window.location.replace(url);
+        return;
+      }
+      fail(e instanceof Error ? e.message : "读取失败，请刷新");
+    } finally {
+      if (!controller.signal.aborted) loading(false);
+    }
   }
   async function save(body: Mutation) {
     if (busy) return;
@@ -430,7 +482,7 @@ export function ResourceConsole({ data: d }: { data: ResourceInventory }) {
     tell("");
     try {
       const result = await sendResource(body);
-      open(
+      await open(
         "detail",
         result.id,
         body.op === "gift.redeem"
@@ -478,7 +530,7 @@ export function ResourceConsole({ data: d }: { data: ResourceInventory }) {
               : "统一管理注册时用到的 IP、手机号和辅助邮箱。"}
           </p>
         </div>
-        <button className="btn btn-primary" onClick={() => open("new")}>
+        <button className="btn btn-primary" disabled={busy} onClick={() => open("new")}>
           <Icon name="plus" />
           {kind === "gift" ? "礼品卡入库" : "新增" + name}
         </button>
@@ -506,6 +558,16 @@ export function ResourceConsole({ data: d }: { data: ResourceInventory }) {
         ))}
       </div>
       <Insights data={d} />
+      {!r && !isNew && error && (
+        <p className="ops-error" role="alert">
+          {error}
+        </p>
+      )}
+      {!r && !isNew && pending && (
+        <p className="ops-info" role="status">
+          正在读取资料…
+        </p>
+      )}
       <div className="ops-box">
         <form key={kind + d.query + d.status} className="ops-filter" method="get">
           <input type="hidden" name="kind" value={kind} />

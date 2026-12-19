@@ -10,5 +10,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<Inv
   await requireAdminPage();
   const params = await searchParams;
   const kind = params.kind === "card" ? "card" : "gift";
-  return <ResourceConsole key={kind} data={await resourceInventory(kind, params)} />;
+  return <ResourceConsole key={JSON.stringify(params)} data={await resourceInventory(kind, params)} />;
 }
