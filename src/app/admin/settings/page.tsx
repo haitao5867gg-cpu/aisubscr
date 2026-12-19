@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { AdminSettingsForm } from "@/components/AdminSettingsForm";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
+import {isStaging} from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,7 @@ export default async function AdminSettingsPage() {
       <h1 className="page-title">{zh.admin.settings}</h1>
       <p className="page-desc">{zh.admin.settingsLead}</p>
       <AdminSettingsForm
+        staging={isStaging()}
         initial={{
           siteName: settings.siteName,
           supportEmail: settings.supportEmail,

@@ -5,6 +5,7 @@ import { prisma } from "./db";
 import { writeAudit, type AuditActor } from "./audit";
 import { serviceFor } from "./mailbox-service";
 import { encryptPaymentPassword, decryptPaymentPassword } from "./payment-account-password";
+import { checkIp, ipField, ipSelect, recoveryResolver, recoverySelect } from "./operations/registration";
 
 export class MailError extends Error {}
 export function seal(id: string, field: string, value: string) {
@@ -21,6 +22,7 @@ const email = z.string().trim().toLowerCase().max(180).pipe(z.email());
 const health = z.enum(["PENDING", "ACTIVE", "VERIFY", "LOCKED", "DISABLED"]);
 const id = z.string().min(1).max(100);
 const row = z.object({
+  registrationIpId: ipField,
   email,
   recovery: email.nullish(),
   registeredAt: z.iso.datetime().nullish(),
@@ -78,6 +80,8 @@ export function changeMail(input: z.infer<typeof schema>, actor: AuditActor) {
   return prisma.$transaction(
     async (tx) => {
       if ("rows" in input) {
+        const resolveRecovery = recoveryResolver(tx, actor, input.op === "preview");
+        const checkedIps = new Set<string>();
         const addresses = input.rows.map((r) => r.email);
         const seen = new Set(
           (await tx.mailbox.findMany({ where: { email: { in: addresses } }, select: { email: true } })).map(
@@ -111,6 +115,11 @@ export function changeMail(input: z.infer<typeof schema>, actor: AuditActor) {
           }
           const key = randomUUID();
           const crypt = secrets(key, r);
+          if (r.registrationIpId && !checkedIps.has(r.registrationIpId)) {
+            await checkIp(tx, r.registrationIpId);
+            checkedIps.add(r.registrationIpId);
+          }
+          const recoveryId = await resolveRecovery(r.email, r.recovery);
           for (const a of accounts)
             matches.push({ id: a.id, email: r.email, service: serviceFor(a.platformKey)! });
           count++;
@@ -121,6 +130,8 @@ export function changeMail(input: z.infer<typeof schema>, actor: AuditActor) {
             data: {
               id: key,
               email: r.email,
+              registrationIpId: r.registrationIpId,
+              recoveryId,
               registeredAt: r.registeredAt ?? null,
               recovery: r.recovery,
               health: r.health,
@@ -174,9 +185,14 @@ export function changeMail(input: z.infer<typeof schema>, actor: AuditActor) {
           throw new MailError("记录已更新，请刷新后再试");
         if (input.registering && (box.ownerId || box.accounts.length))
           throw new MailError("已占用邮箱不能标为注册中");
+        await checkIp(tx, input.registrationIpId, box.registrationIpId, true);
+        const recoveryId = await recoveryResolver(tx, actor)(box.email, input.recovery, box.recoveryId);
         await tx.mailbox.update({
           where: { id: box.id },
           data: {
+            updatedAt: new Date(Math.max(Date.now(), +box.updatedAt + 1)),
+            registrationIpId: input.registrationIpId,
+            recoveryId,
             health: input.health,
             registering: input.registering,
             recovery: input.recovery ?? null,
@@ -188,6 +204,22 @@ export function changeMail(input: z.infer<typeof schema>, actor: AuditActor) {
           },
         });
         await logMail(tx, actor, box.id, "edit", input.health);
+        if (
+          (input.registrationIpId !== undefined && box.registrationIpId !== input.registrationIpId) ||
+          box.recoveryId !== recoveryId
+        )
+          await writeAudit(tx, {
+            ...actor,
+            targetType: "mailbox",
+            targetId: box.id,
+            action: "mailbox.registration",
+            before: { registrationIpId: box.registrationIpId, recoveryId: box.recoveryId },
+            after: {
+              registrationIpId:
+                input.registrationIpId === undefined ? box.registrationIpId : input.registrationIpId,
+              recoveryId,
+            },
+          });
       } else if (input.op === "reveal") {
         await logMail(tx, actor, box.id, input.purpose, input.field);
         return { value: readSecret(box.id, input.field, box[input.field]) };
@@ -216,6 +248,7 @@ export function changeMail(input: z.infer<typeof schema>, actor: AuditActor) {
   );
 }
 const accountSelect = {
+  registrationIp: { select: ipSelect },
   id: true,
   mailboxService: true,
   platform: true,
@@ -234,6 +267,8 @@ export async function mailData(id: string, actorId: string) {
     select: {
       id: true,
       email: true,
+      registrationIp: { select: ipSelect },
+      recoveryInbox: { select: { id: true, status: true } },
       batch: true,
       health: true,
       archived: true,
@@ -247,7 +282,12 @@ export async function mailData(id: string, actorId: string) {
   const box = id
     ? await prisma.mailbox.findUnique({
         where: { id },
-        include: { accounts: { select: accountSelect }, owner: { select: { email: true } } },
+        include: {
+          accounts: { select: accountSelect },
+          owner: { select: { email: true } },
+          registrationIp: { select: ipSelect },
+          recoveryInbox: { select: recoverySelect },
+        },
       })
     : null;
   const history = box

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useDict } from "@/components/LocaleProvider";
+import { useDict,useLocale } from "@/components/LocaleProvider";
 import { uploadAdminImage } from "@/lib/upload-client";
 
 type Settings = {
@@ -25,8 +25,9 @@ type Settings = {
   hasContactQr: boolean;
 };
 
-export function AdminSettingsForm({ initial }: { initial: Settings }) {
+export function AdminSettingsForm({ initial,staging=false }: { initial: Settings;staging?:boolean }) {
   const t = useDict();
+  const zh=useLocale()==="zh";
   const router = useRouter();
   const [form, setForm] = useState(initial);
   const [clearQr, setClearQr] = useState(false);
@@ -40,8 +41,8 @@ export function AdminSettingsForm({ initial }: { initial: Settings }) {
 
   return (
     <form
-      className="card stack"
-      style={{ padding: "1.25rem", maxWidth: 640 }}
+      className={staging?"ops-settings":"card stack"}
+      style={staging?undefined:{ padding: "1.25rem", maxWidth: 640 }}
       noValidate
       onSubmit={async (event) => {
         event.preventDefault();
@@ -112,6 +113,8 @@ export function AdminSettingsForm({ initial }: { initial: Settings }) {
         }
       }}
     >
+      <section className={staging?"ops-box ops-padded ops-fields":"stack"}>
+      {staging&&<h2 className="ops-subtitle ops-span">{zh?"站点与联系方式":"Store & contact"}</h2>}
       {(
         [
           ["siteName", t.admin.siteName],
@@ -136,6 +139,9 @@ export function AdminSettingsForm({ initial }: { initial: Settings }) {
           {key === "contactEmail" && <p className="muted" style={{ margin: "0.35rem 0 0" }}>{t.admin.contactEmailHint}</p>}
         </div>
       ))}
+      </section>
+      <section className={staging?"ops-box ops-padded stack":"stack"}>
+      {staging&&<h2 className="ops-subtitle">{zh?"订单、通知与安全":"Orders, notifications & security"}</h2>}
       <div>
         <label className="label" htmlFor="setting-notify">{t.admin.adminNotifyEmail}</label>
         <input
@@ -193,6 +199,9 @@ export function AdminSettingsForm({ initial }: { initial: Settings }) {
         </label>
         <p className="muted" style={{ margin: "0.35rem 0 0" }}>{t.admin.totpRequiredHint}</p>
       </div>
+      </section>
+      <section className={staging?"ops-box ops-padded stack":"stack"}>
+      {staging&&<h2 className="ops-subtitle">{zh?"商城公告":"Announcement"}</h2>}
       <div>
         <label className="label" htmlFor="setting-announcement">{t.admin.announcement}</label>
         <textarea
@@ -210,6 +219,9 @@ export function AdminSettingsForm({ initial }: { initial: Settings }) {
           {t.admin.announcementEnabled}
         </label>
       </div>
+      </section>
+      <section className={staging?"ops-box ops-padded stack":"stack"}>
+      {staging&&<h2 className="ops-subtitle">{zh?"客服二维码":"Support QR"}</h2>}
       <div>
         <label className="label" htmlFor="setting-qr">{t.admin.qrImage}</label>
         <input
@@ -256,11 +268,14 @@ export function AdminSettingsForm({ initial }: { initial: Settings }) {
           </label>
         )}
       </div>
+      </section>
+      <div className={staging?"ops-bar ops-span":"stack"}>
       {error && <div className="alert alert-danger" role="alert">{error}</div>}
       <button className="btn btn-primary" type="submit" disabled={busy}>
         {busy ? t.common.loading : t.admin.saveSettings}
       </button>
       {saved && <div className="alert alert-mock" role="status">{t.common.saved}</div>}
+      </div>
     </form>
   );
 }

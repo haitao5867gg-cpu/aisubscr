@@ -3,6 +3,7 @@ import { aiAccountCheckStatus, aiAccountStockStatus, aiPlatformKey } from "./ai-
 import { prisma } from "./db";
 import { parseListPage } from "./list-page";
 import { isStaging } from "./site";
+import { ipSelect } from "./operations/registration";
 
 const PAGE_SIZE = 25;
 
@@ -24,12 +25,26 @@ export async function readAdminAiAccountInventory(params: AiAccountInventoryPara
   const stock = aiAccountStockStatus.safeParse(params.stock);
   const status = aiAccountCheckStatus.safeParse(params.check);
   const query = typeof params.q === "string" ? params.q.trim().slice(0, 180) : "";
+  const staging = isStaging();
+  const item = staging && typeof params.item === "string" ? params.item.slice(0, 80) : "";
   const where: Prisma.AiAccountWhereInput = {
+    id: item || undefined,
     platformKey: platform || undefined,
     stockStatus: reserved ? "IN_STOCK" : stock.success ? stock.data : undefined,
     orderItemId: reserved ? { not: null } : stock.data === "IN_STOCK" ? null : undefined,
     checkStatus: status.success ? status.data : undefined,
-    accountRef: query ? { contains: query } : undefined,
+    OR: query
+      ? [
+          { accountRef: { contains: query } },
+          ...(staging
+            ? [
+                { registrationIp: { address: { contains: query.toLowerCase() } } },
+                { paymentBinding: { paymentAccount: { emailKey: { contains: query.toLowerCase() } } } },
+                { product: { name: { contains: query } } },
+              ]
+            : []),
+        ]
+      : undefined,
   };
   const [groups, reservedGroups, count, products] = await Promise.all([
     prisma.aiAccount.groupBy({
@@ -44,12 +59,22 @@ export async function readAdminAiAccountInventory(params: AiAccountInventoryPara
       _count: { _all: true },
     }),
     prisma.aiAccount.count({ where }),
-    prisma.product.findMany({ where: { usesAccountStock: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.product.findMany({
+      where: { usesAccountStock: true },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
   ]);
   const platforms = new Map<string, PlatformSummary>();
   for (const group of groups) {
     const current = platforms.get(group.platformKey) ?? {
-      platform: group.platform, IN_STOCK: 0, SOLD: 0, ACTIVE: 0, BANNED: 0, UNKNOWN: 0, RESERVED: 0,
+      platform: group.platform,
+      IN_STOCK: 0,
+      SOLD: 0,
+      ACTIVE: 0,
+      BANNED: 0,
+      UNKNOWN: 0,
+      RESERVED: 0,
     };
     const stockStatus = aiAccountStockStatus.parse(group.stockStatus);
     current[stockStatus] += group._count._all;
@@ -60,7 +85,13 @@ export async function readAdminAiAccountInventory(params: AiAccountInventoryPara
   }
   for (const group of reservedGroups) {
     const current = platforms.get(group.platformKey) ?? {
-      platform: group.platform, IN_STOCK: 0, SOLD: 0, ACTIVE: 0, BANNED: 0, UNKNOWN: 0, RESERVED: 0,
+      platform: group.platform,
+      IN_STOCK: 0,
+      SOLD: 0,
+      ACTIVE: 0,
+      BANNED: 0,
+      UNKNOWN: 0,
+      RESERVED: 0,
     };
     current.RESERVED += group._count._all;
     platforms.set(group.platformKey, current);
@@ -73,16 +104,55 @@ export async function readAdminAiAccountInventory(params: AiAccountInventoryPara
     skip: (page - 1) * PAGE_SIZE,
     take: PAGE_SIZE,
     select: {
-      mailboxId:true,id: true, platform: true, accountRef: true, productId: true, orderItemId: true,
-      stockStatus: true, checkStatus: true, checkedAt: true, checkSource: true,
-      product: { select: { name: true } }, orderItem: { select: { orderId: true } },
+      mailboxId: true,
+      id: true,
+      platform: true,
+      accountRef: true,
+      productId: true,
+      orderItemId: true,
+      stockStatus: true,
+      checkStatus: true,
+      checkedAt: true,
+      checkSource: true,
+      product: { select: { name: true } },
+      orderItem: { select: { orderId: true } },
     },
   });
-  const bindings = isStaging() && accounts.length > 0 ? await prisma.paymentAccountBinding.findMany({
-    where: { aiAccountId: { in: accounts.map((account) => account.id) } },
-    select: { aiAccountId: true, paymentAccount: { select: { id: true, email: true, provider: true } } },
-  }) : [];
-  const paymentAccounts = new Map(bindings.map((binding) => [binding.aiAccountId, binding.paymentAccount]));
+  const profiles =
+    staging && accounts.length > 0
+      ? await prisma.aiAccount.findMany({
+          where: { id: { in: accounts.map((account) => account.id) } },
+          select: {
+            id: true,
+            updatedAt: true,
+            subscriptionStartsOn: true,
+            subscriptionEndsOn: true,
+            registrationIp: { select: ipSelect },
+            mailbox: {
+              select: {
+                health: true,
+                registrationIp: { select: ipSelect },
+                recoveryInbox: { select: { status: true, id: true } },
+              },
+            },
+            paymentBinding: {
+              select: {
+                paymentAccount: {
+                  select: {
+                    id: true,
+                    email: true,
+                    provider: true,
+                    status: true,
+                    registrationIp: { select: ipSelect },
+                    phoneLine: { select: { id: true, status: true, expiresOn: true } },
+                  },
+                },
+              },
+            },
+          },
+        })
+      : [];
+  const profileById = new Map(profiles.map((p) => [p.id, { ...p, updatedAt: p.updatedAt.toISOString() }]));
 
   function search(index: number) {
     const params = new URLSearchParams({ page: String(index) });
@@ -91,10 +161,15 @@ export async function readAdminAiAccountInventory(params: AiAccountInventoryPara
     else if (stock.success) params.set("stock", stock.data);
     if (status.success) params.set("check", status.data);
     if (query) params.set("q", query);
+    if (item) params.set("item", item);
     return params.toString();
   }
 
   return {
+    staging,
+    item,
+    count,
+    totalPages,
     platform,
     stockFilter: reserved ? "RESERVED" : stock.success ? stock.data : "",
     checkFilter: status.success ? status.data : "",
@@ -106,16 +181,20 @@ export async function readAdminAiAccountInventory(params: AiAccountInventoryPara
       stockStatus: aiAccountStockStatus.parse(account.stockStatus),
       checkStatus: aiAccountCheckStatus.parse(account.checkStatus),
       checkedAt: account.checkedAt?.toISOString() ?? null,
-      paymentAccount: paymentAccounts.get(account.id) ?? null,
+      profile: profileById.get(account.id) ?? null,
+      paymentAccount: profileById.get(account.id)?.paymentBinding?.paymentAccount ?? null,
     })),
     page,
     requestQuery: search(page),
     previousHref: page > 1 ? "/admin/ai-accounts?" + search(page - 1) : undefined,
     nextHref: page < totalPages ? "/admin/ai-accounts?" + search(page + 1) : undefined,
-    mailboxOptions: isStaging()?await prisma.mailbox.findMany({
-      where:{health:"ACTIVE",ownerId:null,archived:false,deliveredAt:null},
-      select:{email:true,accounts:{select:{mailboxService:true}}},orderBy:{email:"asc"}
-    }):[],
+    mailboxOptions: isStaging()
+      ? await prisma.mailbox.findMany({
+          where: { health: "ACTIVE", ownerId: null, archived: false, deliveredAt: null },
+          select: { email: true, accounts: { select: { mailboxService: true } } },
+          orderBy: { email: "asc" },
+        })
+      : [],
     checkerEnabled: (process.env.AI_ACCOUNT_CHECK_TOKEN?.trim().length ?? 0) >= 32,
   };
 }

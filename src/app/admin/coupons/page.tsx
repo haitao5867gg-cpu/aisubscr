@@ -1,4 +1,5 @@
 import { requireAdminPage } from "@/lib/admin-page";
+import { isStaging } from "@/lib/site";
 import { AdminCouponForm } from "@/components/AdminCouponForm";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
@@ -15,6 +16,7 @@ export default async function AdminCouponsPage() {
       <h1 className="page-title">{t.admin.coupons}</h1>
       <p className="page-desc">{t.admin.couponLead}</p>
       <AdminCouponForm
+        staging={isStaging()}
         coupons={coupons.map((coupon) => ({
           id: coupon.id,
           code: coupon.code,

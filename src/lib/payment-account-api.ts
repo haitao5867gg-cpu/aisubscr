@@ -7,6 +7,7 @@ import { PaymentAccountError } from "./payment-accounts";
 import { readMutationJson } from "./request-guard";
 import { adminAuthResponse, requireAdmin } from "./session";
 import { isStaging } from "./site";
+import { ResourceError } from "./operations/registration";
 
 const errors = {
   invalid: 400,
@@ -28,7 +29,9 @@ export async function withPaymentAccountAdmin(
   try {
     response = await run(actorFrom(await requireAdmin()), t);
   } catch (error) {
-    if (error instanceof PaymentAccountError) {
+    if (error instanceof ResourceError) {
+      response = NextResponse.json({ error: error.message }, { status: 409 });
+    } else if (error instanceof PaymentAccountError) {
       response = NextResponse.json({ error: t.admin.paymentAccounts[error.code] }, { status: errors[error.code] });
     } else {
       const denied = await adminAuthResponse(error);

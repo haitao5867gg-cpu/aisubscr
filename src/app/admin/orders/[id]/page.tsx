@@ -6,6 +6,8 @@ import { formatRmb } from "@/lib/money";
 import { formatShanghai } from "@/lib/admin-stats";
 import { AdminOrderActions } from "@/components/AdminOrderActions";
 import { AdminDeliveryForm } from "@/components/AdminDeliveryForm";
+import { isStaging } from "@/lib/site";
+import { OrderReview } from "@/components/admin/OrderReview";
 import { StatusBadge } from "@/components/StatusBadge";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
@@ -28,7 +30,7 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
   const { id } = await params;
   const order = await prisma.order.findUnique({
     where: { id },
-    include: { user: { select: { id: true, email: true, name: true } }, items: { include: { aiAccounts: { select: { id: true, platform: true, accountRef: true, checkStatus: true } } } }, delivery: true },
+    include: { user: { select: { id: true, email: true, name: true } }, items: { include: { aiAccounts: { select: { id: true, platform: true, accountRef: true, checkStatus: true, subscriptionEndsOn: true } } } }, delivery: true },
   });
   if (!order) notFound();
   const confirmedAt = order.delivery?.confirmedAt;
@@ -42,6 +44,7 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
     take: 20,
   });
 
+  const dates = order.items.flatMap(item=>item.aiAccounts.flatMap(a=>a.subscriptionEndsOn?[a.subscriptionEndsOn]:[]));
   return (
     <div className="stack">
       <div className="row" style={{ justifyContent: "space-between" }}>
@@ -93,10 +96,12 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
         {confirmationTime && <div>{zh.delivery.confirmationTime} · {confirmationTime}</div>}
         <AdminOrderActions orderId={order.id} status={order.status} tracksDelivery={Boolean(order.delivery)} live={order.salesMode === "LIVE"} />
       </div>
+      {isStaging() && <OrderReview orderId={order.id} ownerId={order.userId} through={order.delivery?.subscriptionEndsAt??null}/>}
       {order.status === "PAID" && (
         <AdminDeliveryForm
           key={order.delivery?.version ?? 0}
           orderId={order.id}
+          platformEndsOn={isStaging()?dates.sort()[0]:undefined}
           version={order.delivery?.version ?? 0}
           published={Boolean(order.delivery?.publishedAt)}
           requiresExpiry={order.items.some((item) => item.isSubscription || item.accessDays !== null)}

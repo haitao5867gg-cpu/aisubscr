@@ -5,6 +5,7 @@ import Link from "next/link";
 import { healthLabels, provider } from "@/lib/mailbox-service";
 import type { MailData } from "@/lib/mailboxes";
 import { Details } from "./details";
+import { IpLink, MailboxRegistration, RegistrationField } from "@/components/admin/Registration";
 export const path = "/admin/mailboxes";
 export type Box = NonNullable<MailData["box"]>;
 type Row = MailData["all"][number];
@@ -109,7 +110,10 @@ function List({ rows, run }: { rows: Row[]; run: Run }) {
   }
   const list = rows.filter(
     (r) =>
-      [r.email, r.owner?.email, r.batch].join(" ").toLowerCase().includes(q.trim().toLowerCase()) &&
+      [r.email, r.owner?.email, r.batch, r.registrationIp?.address]
+        .join(" ")
+        .toLowerCase()
+        .includes(q.trim().toLowerCase()) &&
       (filter.使用状态 === "异常"
         ? unusable(r) && !r.archived
         : filter.使用状态
@@ -144,14 +148,17 @@ function List({ rows, run }: { rows: Row[]; run: Run }) {
             }}
           >
             {v}
-            <b>{!i ? live.length : live.filter((r) => (v === "异常" ? unusable(r) : stage(r) === v)).length}</b>
+            <b>
+              {!i ? live.length : live.filter((r) => (v === "异常" ? unusable(r) : stage(r) === v)).length}
+            </b>
           </button>
         ))}
       </div>
       <div className="mb-head">
         <input
           className="input"
-          placeholder="搜索邮箱、客户或批次"
+          aria-label="搜索邮箱、IP、客户或批次"
+          placeholder="搜索邮箱、IP、客户或批次"
           type="search"
           value={q}
           onChange={(e) => {
@@ -299,6 +306,21 @@ function List({ rows, run }: { rows: Row[]; run: Run }) {
               <small>
                 {provider(r.email)} · {r.batch} · {fmt(r.createdAt)}
               </small>
+              <small>
+                <IpLink value={r.registrationIp} />
+                {r.recoveryInbox && r.recoveryInbox.status !== "ACTIVE" && (
+                  <>
+                    {" "}
+                    ·{" "}
+                    <Link
+                      href={"/admin/resources?kind=recovery&item=" + r.recoveryInbox.id}
+                      className="text-link ops-risk"
+                    >
+                      辅助邮箱待查
+                    </Link>
+                  </>
+                )}
+              </small>
             </div>
             <div>
               <span
@@ -347,7 +369,11 @@ function List({ rows, run }: { rows: Row[]; run: Run }) {
     </div>
   );
 }
-type Preview = { count: number; skipped: string[]; matches: { id: string; email: string; service: string }[] };
+type Preview = {
+  count: number;
+  skipped: string[];
+  matches: { id: string; email: string; service: string }[];
+};
 export function Editor({ mode, box, run, close }: { mode: string; box?: Box; run: Run; close: () => void }) {
   const [preview, show] = useState<Preview>();
   const [raw, setRaw] = useState("");
@@ -360,6 +386,7 @@ export function Editor({ mode, box, run, close }: { mode: string; box?: Box; run
     run(async () => {
       const batch = val("batch");
       const row = {
+        registrationIpId: val("registrationIpId") || null,
         email: val("email"),
         recovery: val("recovery") || null,
         note: val("note"),
@@ -397,6 +424,7 @@ export function Editor({ mode, box, run, close }: { mode: string; box?: Box; run
         return {
           email,
           recovery: recovery || null,
+          registrationIpId: row.registrationIpId,
           registeredAt: date ? new Date(date).toISOString() : null,
           note: note.join(","),
           health: row.health,
@@ -478,10 +506,7 @@ export function Editor({ mode, box, run, close }: { mode: string; box?: Box; run
                 placeholder={box ? "留空不修改" : "选填"}
               />
             </label>
-            <label>
-              辅助邮箱
-              <input className="input" name="recovery" type="email" defaultValue={box?.recovery || ""} />
-            </label>
+            <MailboxRegistration current={box?.registrationIp} recovery={box?.recovery} editing={!!box} />
             <label>
               辅助邮箱密码
               <input
@@ -502,6 +527,12 @@ export function Editor({ mode, box, run, close }: { mode: string; box?: Box; run
               />
             </label>
           </>
+        )}
+        {many && (
+          <div>
+            <RegistrationField />
+            <small>仅当整批使用同一个 IP 时选择。</small>
+          </div>
         )}
         {!box && (
           <label>

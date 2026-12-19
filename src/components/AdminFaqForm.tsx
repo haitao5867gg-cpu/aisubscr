@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDict } from "@/components/LocaleProvider";
+import { Catalog } from "./admin/Catalog";
 
 type Entry = {
   id: string;
@@ -13,7 +14,7 @@ type Entry = {
   updatedAt: string;
 };
 
-function FaqEditor({ entry }: { entry?: Entry }) {
+function FaqEditor({ entry,done }: { entry?: Entry;done?:()=>void }) {
   const t = useDict();
   const router = useRouter();
   const [question, setQuestion] = useState(entry?.question ?? "");
@@ -52,6 +53,7 @@ function FaqEditor({ entry }: { entry?: Entry }) {
             setAnswer("");
           }
           router.refresh();
+          done?.();
         } catch {
           setError(t.common.requestFailed);
         } finally {
@@ -101,8 +103,12 @@ function FaqEditor({ entry }: { entry?: Entry }) {
   );
 }
 
-export function AdminFaqForm({ entries }: { entries: Entry[] }) {
+export function AdminFaqForm({ entries,staging=false }: { entries: Entry[];staging?:boolean }) {
   const t = useDict();
+  if(staging)return <Catalog icon="help" name={t.admin.newFaq} states={[t.admin.published,t.admin.draft]}
+    add={done=><FaqEditor done={done}/>}
+    entries={entries.map(e=>({id:e.id,title:e.question,caption:e.answer,meta:t.admin.sortOrder+" "+e.sortOrder,
+      active:e.published,editor:<FaqEditor key={e.updatedAt} entry={e}/>}))}/>;
   return (
     <div className="stack">
       <h2 style={{ margin: 0, fontSize: "1.05rem" }}>{t.admin.newFaq}</h2>

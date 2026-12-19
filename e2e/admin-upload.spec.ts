@@ -19,6 +19,7 @@ test("an admin upload is served immediately", async ({ page }) => {
   await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/admin/products");
+  if(process.env.AISUBSCR_ENV==="staging")await page.getByRole("button",{name:"新增商品"}).click();
 
   await page.locator("#new-file").setInputFiles({ name: "pixel.png", mimeType: "image/png", buffer: PNG });
   await expect(page.locator("#new-image")).toHaveValue(/^\/uploads\/products\/[0-9a-f-]+\.webp$/, { timeout: 20_000 });

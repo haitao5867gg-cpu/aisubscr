@@ -7,6 +7,7 @@ import { formatShanghai } from "@/lib/admin-stats";
 import { AdminAiAccountActions, AdminAiAccountCreate } from "./AdminAiAccountControls";
 import { useDict, useLocale } from "./LocaleProvider";
 import { PaginationControls } from "./PaginationControls";
+import { AiConsole } from "./admin/AiConsole";
 
 export function AdminAiAccountInventory({ initial }: { initial: AdminAiAccountInventoryData }) {
   const t = useDict();
@@ -27,6 +28,7 @@ export function AdminAiAccountInventory({ initial }: { initial: AdminAiAccountIn
     if (request === latestRequest.current) setInventory(data);
   }
 
+  if(inventory.staging) return <AiConsole data={inventory} refresh={refreshInventory}/>;
   return (
     <div className="stack">
       <header className="row ai-account-heading">

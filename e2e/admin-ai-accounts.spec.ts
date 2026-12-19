@@ -16,6 +16,8 @@ test("an administrator records, checks and marks an AI account sold", async ({ p
   const { product } = await created.json();
   await page.reload();
   const reference = "演练账号 " + Date.now() + "W".repeat(145);
+  const staging = process.env.AISUBSCR_ENV === "staging";
+  if (staging) await page.getByRole("button", { name: "录入账号", exact:true }).click();
   const form = page.getByRole("form", { name: "录入账号" });
   await form.getByLabel("平台", { exact: true }).fill("演练平台" + "W".repeat(55));
   await form.getByLabel("账号标识").fill(reference);
@@ -26,16 +28,20 @@ test("an administrator records, checks and marks an AI account sold", async ({ p
   const row = page.getByRole("article", { name: reference });
   await expect(row.getByText("在库", { exact: true })).toBeVisible();
   await expect(row.locator(".badge").filter({ hasText: /^待确认$/ })).toBeVisible();
-  await expect(form.getByRole("status")).toHaveText("已保存");
-  await row.getByLabel("检查结果").selectOption("BANNED");
-  await row.getByRole("button", { name: "保存检查结果" }).click();
-  await expect(row.locator(".badge").filter({ hasText: /^已封禁$/ })).toBeVisible();
-  await expect(row.getByRole("status")).toHaveText("已保存");
+  await expect(staging ? page.locator(".ops-ok[role=status]") : form.getByRole("status")).toHaveText("已保存");
+  if (staging) await row.getByRole("button", { name:"管理", exact:true }).click();
+  const editor = staging ? page.getByRole("dialog") : row;
+  await editor.getByLabel("检查结果").selectOption("BANNED");
+  await editor.getByRole("button", { name: "保存检查结果" }).click();
+  await expect(editor.locator(".badge").filter({ hasText: /^已封禁$/ })).toBeVisible();
+  await expect(editor.getByRole("status")).toHaveText("已保存");
 
-  await row.getByRole("button", { name: "标为已售" }).click();
-  await expect(row.getByText("已售", { exact: true })).toBeVisible();
-  await expect(row.getByRole("button", { name: "保存检查结果" })).toHaveCount(0);
-  await row.getByRole("button", { name: "放回库存" }).click();
+  await editor.getByRole("button", { name: "标为已售" }).click();
+  await expect(editor.getByText("已售", { exact: true })).toBeVisible();
+  await expect(editor.getByRole("button", { name: "保存检查结果" })).toHaveCount(0);
+  await editor.getByRole("button", { name: "放回库存" }).click();
+  await expect(editor.getByText("在库", { exact: true })).toBeVisible();
+  if (staging) await editor.getByRole("button", {name:"关闭"}).click();
   await expect(row.getByText("在库", { exact: true })).toBeVisible();
   await expect(row.locator(".badge").filter({ hasText: /^待确认$/ })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-e2e-inventory-document", "same");

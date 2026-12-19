@@ -1,8 +1,16 @@
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 
 function encryptionKey() {
   const key = process.env.PAYMENT_ACCOUNT_ENCRYPTION_KEY?.trim();
   return key && /^[a-f0-9]{64}$/i.test(key) ? Buffer.from(key, "hex") : null;
+}
+
+// Domain separated, keyed equality checks for private identifiers.
+export function privateFingerprint(kind: "phone" | "gift", value: string) {
+  const key = encryptionKey();
+  if (!key) return null;
+  const indexKey = createHmac("sha256", key).update("aisubscr:index:v1:" + kind).digest();
+  return createHmac("sha256", indexKey).update(value).digest("hex");
 }
 
 export function encryptPaymentPassword(id: string, password: string) {

@@ -1,4 +1,7 @@
 import { requireAdminPage } from "@/lib/admin-page";
+import { isStaging } from "@/lib/site";
+import { taskTotals, workItems } from "@/lib/operations/worklist";
+import { Tasks } from "@/components/admin/Tasks";
 import Link from "next/link";
 import { accountStockForProducts } from "@/lib/account-stock";
 import { prisma } from "@/lib/db";
@@ -33,7 +36,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
   const chosen = (await searchParams).mode;
   const orderMode = chosen === "live" || (chosen !== "demo" && salesMode() === "LIVE") ? "LIVE" : "DEMO";
   const selectedLabel = orderMode === "LIVE" ? zh.admin.liveOrders : zh.admin.demoOrders;
-  const [orders, users, recent, openTickets, sold, pageViews, checkouts, paidEvents, products] = await Promise.all([
+  const [orders, users, recent, openTickets, sold, pageViews, checkouts, paidEvents, products, tasks] = await Promise.all([
     prisma.order.findMany({
       where: { salesMode: orderMode, OR: [{ createdAt: { gte: since } }, { paidAt: { gte: since } }] },
       select: { createdAt: true, paidAt: true, status: true, totalCents: true },
@@ -68,6 +71,7 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
     prisma.product.findMany({
       select: { id: true, name: true, stock: true, lowStockThreshold: true, active: true, usesAccountStock: true },
     }),
+    isStaging() ? workItems().then(taskTotals) : null,
   ]);
   const summary = summarizeShop({ orders, users });
   const top = rankTopProducts(sold);
@@ -93,9 +97,18 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
 
   return (
     <div className="stack">
-      <div>
-        <h1 className="page-title">{zh.admin.title}</h1>
-        <p className="page-desc">{zh.admin.chartNote}</p>
+      {tasks && <>
+        <div className="ops-heading">
+          <h1 className="page-title">{locale==="zh"?"运营概览":"Overview"}</h1>
+          <Link className="text-link" href="/admin/worklist">{locale==="zh"?"查看运营待办":"Worklist"} ›</Link>
+        </div>
+        <Tasks counts={tasks}/>
+      </>}
+      <div className={tasks?"ops-heading":undefined}>
+        <div>
+          {tasks ? <h2>{locale==="zh"?"销售概况":"Sales"}</h2>:<h1 className="page-title">{zh.admin.title}</h1>}
+          <p className="page-desc">{zh.admin.chartNote}</p>
+        </div>
         <nav className="row" aria-label={selectedLabel}>
           <Link href="/admin?mode=demo" className="btn btn-secondary" aria-current={orderMode === "DEMO" ? "page" : undefined}>
             {zh.admin.demoOrders}

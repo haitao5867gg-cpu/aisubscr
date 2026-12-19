@@ -1,6 +1,7 @@
 "use client";
 
 import { StoreFields, useStoreRefresh, useStoreText } from "./StoreFields";
+import { CurrencyCodes } from "./admin/Controls";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { paymentAccountRequest } from "@/lib/payment-account-client";
@@ -53,6 +54,7 @@ export function PaymentAccountForm({
     const registrationDate = text("registrationDate");
     const registrationTime = text("registrationTime");
     const password = text("password");
+    const choice = text("phoneChoice");
     setError("");
     setMessage("");
     setVisiblePassword("");
@@ -72,7 +74,10 @@ export function PaymentAccountForm({
         balance: optional("balance"),
         currency: optional("balance") ? optional("currency") : null,
         recovery: data.has("recovery") ? optional("recovery") : undefined,
-        phone: data.has("phone") ? optional("phone") : undefined,
+        registrationIpId: optional("registrationIpId"),
+        phone: choice === "clear" ? null : choice === "manual" ? optional("phone") : undefined,
+        phoneLineId:
+          choice && !["keep", "clear", "manual", account?.phoneLineId].includes(choice) ? choice : undefined,
         cost: optional("cost"),
         costCurrency: optional("costCurrency"),
         twoFactor: text("twoFactor"),
@@ -224,12 +229,8 @@ export function PaymentAccountForm({
             <option key={v}>{v}</option>
           ))}
         </datalist>
-        <datalist id="store-currencies">
-          {Intl.supportedValuesOf("currency").map((v) => (
-            <option key={v}>{v}</option>
-          ))}
-        </datalist>
-        <StoreFields account={account} />
+        <CurrencyCodes id="store-currencies" />
+        <StoreFields key={resetVersion + ":" + (account?.updatedAt ?? "")} account={account} />
       </div>
       {account && (
         <small className="muted">

@@ -11,6 +11,8 @@ import { useStoreText, useStoreRefresh, operationsPath } from "./StoreFields";
 import { StoreImport } from "./StoreImport";
 import { PaymentAccountForm } from "./PaymentAccountForm";
 import { PaymentAccountBindingControl } from "./PaymentAccountBindingControl";
+import { IpLink } from "./admin/Registration";
+import { effectiveStatus, resourceUrl } from "@/lib/operations/shared";
 
 type Inventory = Awaited<ReturnType<typeof listPaymentAccounts>>;
 type Audit = {
@@ -61,7 +63,7 @@ export function StoreInventory({
 }: {
   data: Inventory;
   account: PaymentAccountDetails | null;
-  entries: PaymentEntry[];
+  entries: (PaymentEntry & { giftCard: { id: string; stockNo: string } | null })[];
   history: Audit[];
 }) {
   const t = useDict(),
@@ -100,6 +102,8 @@ export function StoreInventory({
     unbind: m.unbind,
     password_viewed: m.showPassword,
     contacts_viewed: l("查看联系方式", "Viewed contacts"),
+    gift: l("礼品卡充值", "Gift card top-up"),
+    registration: l("修改注册 IP", "Updated registration IP"),
   };
   const [kind, setKind] = useState("TOPUP");
   function go(values: Record<string, string>, keep = false) {
@@ -250,7 +254,10 @@ export function StoreInventory({
             className="input"
             name="q"
             aria-label={m.email}
-            placeholder={l("搜索邮箱、AI 账号或备注", "Email, AI account or note")}
+            placeholder={l(
+              "搜索邮箱、IP、手机尾号、AI 账号或备注",
+              "Email, IP, last four digits, AI account or note",
+            )}
             defaultValue={d.query}
           />
           {filter("status", m.allStatuses, statusOptions)}
@@ -462,6 +469,24 @@ export function StoreInventory({
                       </button>
                       {r.note && <span title={r.note}>✎</span>}
                     </div>
+                    <div className="ops-muted">
+                      <IpLink value={r.registrationIp} />
+                      {r.phoneLine && (
+                        <>
+                          {" "}
+                          ·{" "}
+                          <Link
+                            className={
+                              effectiveStatus(r.phoneLine) === "ACTIVE" ? "text-link" : "text-link ops-risk"
+                            }
+                            href={resourceUrl("phone", r.phoneLine.id)}
+                          >
+                            尾号 {r.phoneLine.lastFour}
+                            {effectiveStatus(r.phoneLine) !== "ACTIVE" ? " · 待查" : ""}
+                          </Link>
+                        </>
+                      )}
+                    </div>
                   </td>
                   <td data-label={m.region}>{r.region ?? "—"}</td>
                   <td data-label={m.balance}>
@@ -594,6 +619,11 @@ export function StoreInventory({
               <h3>
                 {m.balance} · {balance(a)}
               </h3>
+              {a.provider === "APPLE" && (
+                <Link className="text-link" href={resourceUrl("gift") + "&status=AVAILABLE"}>
+                  从礼品卡登记充值 ›
+                </Link>
+              )}
               <form
                 key={a.updatedAt}
                 className="stack"
@@ -674,7 +704,14 @@ export function StoreInventory({
                     {m.balance} {e.balance} {e.currency}
                   </div>
                   <div>
-                    {e.aiRef} {e.note}
+                    {e.aiRef}{" "}
+                    {e.giftCard ? (
+                      <Link className="text-link" href={resourceUrl("gift", e.giftCard.id)}>
+                        礼品卡 {e.giftCard.stockNo} ›
+                      </Link>
+                    ) : (
+                      e.note
+                    )}
                   </div>
                   <small suppressHydrationWarning>
                     {e.createdAt.toLocaleString()} · {e.actorEmail}

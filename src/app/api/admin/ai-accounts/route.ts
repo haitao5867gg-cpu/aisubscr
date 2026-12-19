@@ -5,6 +5,7 @@ import { getLocale } from "@/i18n/server";
 import { readAdminAiAccountInventory } from "@/lib/admin-ai-account-inventory";
 import { aiAccountCreate, createAiAccount } from "@/lib/ai-accounts";
 import { actorFrom } from "@/lib/audit";
+import { ResourceError } from "@/lib/operations/registration";
 import { readMutationJson } from "@/lib/request-guard";
 import { adminAuthResponse, requireAdmin } from "@/lib/session";
 
@@ -41,7 +42,9 @@ export async function POST(req: NextRequest) {
     const account = await createAiAccount(parsed.data, actorFrom(session));
     return NextResponse.json({ account }, { status: 201 });
   } catch (error) {
-    if(error instanceof Error && error.message==="MAILBOX_UNAVAILABLE")return NextResponse.json({error:"邮箱已占用、状态异常或平台不支持"},{status:409})
+    if (error instanceof ResourceError) return NextResponse.json({ error: error.message }, { status: 409 });
+    if (error instanceof Error && error.message === "MAILBOX_UNAVAILABLE")
+      return NextResponse.json({ error: "邮箱已占用、状态异常或平台不支持" }, { status: 409 });
     if (error instanceof Error && error.message === "ACCOUNT_PRODUCT_INVALID") {
       return NextResponse.json({ error: t.admin.aiAccounts.productInvalid }, { status: 400 });
     }
