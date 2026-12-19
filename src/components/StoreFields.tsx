@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useDict, useLocale } from "./LocaleProvider";
 import type { PaymentAccountDetails } from "@/lib/payment-accounts";
 import { paymentAccountRequest } from "@/lib/payment-account-client";
+import { StoreRegistration } from "./admin/Registration";
 // Give each successful mutation a fresh server render, including consecutive
 // edits inside the same open drawer. Preserve filters and scroll position.
 export function useStoreRefresh() {
@@ -78,6 +79,12 @@ export function StoreFields({ account: a }: { account?: PaymentAccountDetails })
           defaultValue={a?.costCurrency ?? ""}
         />
       </label>
+      <StoreRegistration
+        current={a?.registrationIp}
+        line={a?.phoneLine}
+        editing={!!a}
+        phone={contact?.phone}
+      />
       {a && !contact ? (
         <button type="button" className="btn btn-secondary" onClick={reveal}>
           {l("查看辅助邮箱和手机号", "Reveal recovery email and phone")}
@@ -92,16 +99,6 @@ export function StoreFields({ account: a }: { account?: PaymentAccountDetails })
               className="input"
               autoComplete="off"
               defaultValue={contact?.recovery ?? ""}
-            />
-          </label>
-          <label className="label">
-            {l("绑定手机号", "Phone")}
-            <input
-              type="tel"
-              name="phone"
-              className="input"
-              autoComplete="off"
-              defaultValue={contact?.phone ?? ""}
             />
           </label>
         </>

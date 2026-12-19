@@ -22,6 +22,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!parsed.success) return NextResponse.json({ error: t.admin.aiAccounts.invalid }, { status: 400 });
 
   const result = await editAiAccount((await params).id, parsed.data, actorFrom(session));
+  if (result.kind === "changed") return NextResponse.json({error:"账号资料已更新，请刷新后再试"},{status:409});
   if (result.kind === "missing") return NextResponse.json({ error: t.admin.aiAccounts.missing }, { status: 404 });
   if (result.kind === "sold") return NextResponse.json({ error: t.admin.aiAccounts.soldCheck }, { status: 409 });
   if (result.kind === "allocated") return NextResponse.json({ error: t.admin.aiAccounts.allocated }, { status: 409 });

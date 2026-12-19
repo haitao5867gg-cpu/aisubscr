@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useDict } from "@/components/LocaleProvider";
 import { toShanghaiInput } from "@/lib/shanghai-input";
 import { yuanToCents } from "@/lib/money";
+import { Catalog } from "./admin/Catalog";
 
 type Coupon = {
   id: string;
@@ -27,7 +28,7 @@ function centsToYuan(cents: number | null) {
   return (cents / 100).toFixed(2);
 }
 
-function CouponEditor({ coupon }: { coupon?: Coupon }) {
+function CouponEditor({ coupon,done }: { coupon?: Coupon;done?:()=>void }) {
   const t = useDict();
   const router = useRouter();
   const [code, setCode] = useState(coupon?.code ?? "");
@@ -101,6 +102,7 @@ function CouponEditor({ coupon }: { coupon?: Coupon }) {
         setMaxUsesPerUser("");
       }
       router.refresh();
+      done?.();
     } catch {
       setError(t.common.requestFailed);
     } finally {
@@ -212,8 +214,13 @@ function DeleteCoupon({ id }: { id: string }) {
   );
 }
 
-export function AdminCouponForm({ coupons }: { coupons: Coupon[] }) {
+export function AdminCouponForm({ coupons,staging=false }: { coupons: Coupon[];staging?:boolean }) {
   const t = useDict();
+  if(staging)return <Catalog icon="coupons" name={t.admin.newCoupon} states={[t.admin.enabled,t.admin.disabled]}
+    add={done=><CouponEditor done={done}/>}
+    entries={coupons.map(c=>({id:c.id,title:c.code,caption:c.kind==="FIXED"?"−¥"+centsToYuan(c.amountCents):"−"+c.percentOff+"%",
+      meta:t.admin.used+" "+c.usedCount+" / "+(c.maxUses??t.admin.unlimited),active:c.active,
+      editor:<CouponEditor key={c.updatedAt} coupon={c}/>}))}/>;
   return (
     <div className="stack">
       <h2 style={{ margin: 0, fontSize: "1.05rem" }}>{t.admin.newCoupon}</h2>

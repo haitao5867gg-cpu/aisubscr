@@ -4,10 +4,12 @@ import { importRows, template } from "@/lib/store-files";
 import { operationsPath, useStoreText } from "./StoreFields";
 import { paymentAccountRequest } from "@/lib/payment-account-client";
 import { useDict } from "./LocaleProvider";
+import { RegistrationField } from "./admin/Registration";
 export function StoreImport({ done }: { done: () => void }) {
   const l = useStoreText(),
     t = useDict();
   const [rows, setRows] = useState<Awaited<ReturnType<typeof importRows>>>([]);
+  const [ip, setIp] = useState("");
   const [errors, setErrors] = useState<string[]>([]),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -19,7 +21,7 @@ export function StoreImport({ done }: { done: () => void }) {
       const values = file ? await importRows(file) : rows;
       const res = await paymentAccountRequest(operationsPath, t.admin.actionFailed, "POST", {
         op: "import",
-        rows: values,
+        rows: ip ? values.map((row) => ({ ...row, registrationIpId: ip })) : values,
         preview: !!file,
       });
       if (file) {
@@ -38,6 +40,14 @@ export function StoreImport({ done }: { done: () => void }) {
   }
   return (
     <div className="stack">
+      <div
+        onChange={(e) => {
+          if (e.target instanceof HTMLSelectElement) setIp(e.target.value);
+        }}
+      >
+        <RegistrationField />
+        <small className="ops-muted">所选 IP 应用于本批全部账号。注册 IP 不同时，请留空后逐条补录。</small>
+      </div>
       <button className="btn btn-secondary" onClick={template}>
         {l("下载 CSV 模板", "Download CSV template")}
       </button>

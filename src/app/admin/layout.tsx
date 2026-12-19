@@ -7,6 +7,8 @@ import { getLocale } from "@/i18n/server";
 import { getAdminPageContext } from "@/lib/admin-page";
 import { pageMeta } from "@/lib/seo";
 import { isStaging } from "@/lib/site";
+import { Workspace } from "@/components/admin/Workspace";
+import "./workspace.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = getDict(await getLocale());
@@ -17,6 +19,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const [{ totp }, locale] = await Promise.all([getAdminPageContext(), getLocale()]);
   const t = getDict(locale);
 
+  if (isStaging()) return (
+    <>
+      <a className="skip-link" href="#main">{t.common.skipToContent}</a>
+      <Workspace totpEnabled={totp.enabled} totpBlocked={totp.blocked}>{children}</Workspace>
+    </>
+  );
+
   return (
     <>
       <a className="skip-link" href="#main">
@@ -24,7 +33,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       </a>
       <Header />
       <main id="main" className="container main-pad" style={{ paddingTop: "1.5rem", minHeight: "70vh" }}>
-        <AdminWorkspace totpEnabled={totp.enabled} totpBlocked={totp.blocked} paymentAccountsEnabled={isStaging()}>
+        <AdminWorkspace totpEnabled={totp.enabled} totpBlocked={totp.blocked}>
           {children}
         </AdminWorkspace>
       </main>

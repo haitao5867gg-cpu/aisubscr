@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { withPaymentAccountAdmin, readPaymentAccountInput } from "@/lib/payment-account-api";
 import { mailData, schema, changeMail, MailError } from "@/lib/mailboxes";
 import { startConsent, inbox } from "@/lib/mail-graph";
+import { ResourceError } from "@/lib/operations/registration";
 export function POST(req: NextRequest) {
   return withPaymentAccountAdmin(async (actor, t) => {
     const body = await readPaymentAccountInput(req, t, schema, 512 * 1024);
@@ -18,7 +19,10 @@ export function POST(req: NextRequest) {
       );
     } catch (e) {
       return NextResponse.json(
-        { error: e instanceof MailError ? e.message : "操作未完成，请刷新后重试" },
+        {
+          error:
+            e instanceof MailError || e instanceof ResourceError ? e.message : "操作未完成，请刷新后重试",
+        },
         { status: 409 },
       );
     }

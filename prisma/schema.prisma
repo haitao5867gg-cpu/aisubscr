@@ -106,6 +106,11 @@ model Product {
 }
 
 model AiAccount {
+  subscriptionStartsOn String?
+  subscriptionEndsOn   String?
+  registrationIpId String?
+  registrationIp   ProxyExit? @relation(fields: [registrationIpId], references: [id], onDelete: Restrict)
+  @@index([registrationIpId])
   mailboxId String?
   mailbox Mailbox? @relation(fields: [mailboxId], references: [id], onDelete: Restrict)
   mailboxService String?
@@ -137,6 +142,7 @@ model AiAccount {
 }
 
 model PaymentEntry {
+  giftCard AppleGiftCard?
   id        Int @id @default(autoincrement())
   accountId String
   account   PaymentAccount @relation(fields: [accountId], references: [id], onDelete: Restrict)
@@ -154,6 +160,13 @@ model PaymentEntry {
 }
 
 model PaymentAccount {
+  registrationIpId String?
+  registrationIp   ProxyExit? @relation(fields: [registrationIpId], references: [id], onDelete: Restrict)
+  phoneLineId      String?
+  phoneLine        PhoneLine? @relation(fields: [phoneLineId], references: [id], onDelete: Restrict)
+  giftCards        AppleGiftCard[]
+  @@index([registrationIpId])
+  @@index([phoneLineId])
   entries PaymentEntry[]
   recoveryEnc String?
   phoneEnc String?
@@ -511,6 +524,12 @@ model BlogPost {
 }
 
 model Mailbox {
+  registrationIpId String?
+  registrationIp   ProxyExit? @relation(fields: [registrationIpId], references: [id], onDelete: Restrict)
+  recoveryId       String?
+  recoveryInbox    RecoveryInbox? @relation(fields: [recoveryId], references: [id], onDelete: Restrict)
+  @@index([registrationIpId])
+  @@index([recoveryId])
   id String @id @default(cuid())
   email String @unique
   recovery String?
@@ -531,4 +550,97 @@ model Mailbox {
   grant String?
   expires DateTime?
   grantActor String?
+}
+
+/// The observed exit at registration. Never rewrite an address used by previous registrations.
+model ProxyExit {
+  id        String   @id @default(cuid())
+  address   String   @unique
+  provider  String?
+  region    String?
+  protocol  String?
+  host      String?
+  port      Int?
+  expiresOn String?
+  status    String   @default("ACTIVE")
+  note      String?
+  version   Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  mailboxes Mailbox[]
+  payments  PaymentAccount[]
+  accounts  AiAccount[]
+}
+
+model PhoneLine {
+  id          String   @id @default(cuid())
+  numberEnc   String
+  fingerprint String   @unique
+  lastFour    String
+  label       String
+  region      String
+  expiresOn   String?
+  status      String   @default("ACTIVE")
+  version     Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  payments    PaymentAccount[]
+}
+
+/// Multiple aliases of one inbox share the same assignment limit.
+model RecoveryInbox {
+  id          String   @id @default(cuid())
+  email       String
+  inboxKey    String   @unique
+  capacity    Int      @default(5)
+  status      String   @default("PENDING")
+  verifiedAt  DateTime?
+  version     Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  mailboxes   Mailbox[]
+}
+
+/// Reference only. No PAN, CVC, login credentials or billing address.
+model FundingCard {
+  id          String   @id @default(cuid())
+  label       String   @unique
+  issuer      String?
+  network     String
+  lastFour    String
+  expiresOn   String?
+  status      String   @default("ACTIVE")
+  version     Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  giftCards   AppleGiftCard[]
+}
+
+model AppleGiftCard {
+  id          String   @id @default(cuid())
+  stockNo     String   @unique
+  codeEnc     String
+  fingerprint String   @unique
+  lastFour    String
+  region      String
+  amount      String
+  currency    String
+  purchasedOn String
+  cost        String?
+  costCurrency String?
+  fundingCardId String?
+  fundingCard FundingCard? @relation(fields: [fundingCardId], references: [id], onDelete: Restrict)
+  status      String   @default("AVAILABLE")
+  redeemedAt  DateTime?
+  accountId   String?
+  account     PaymentAccount? @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  entryId     Int?     @unique
+  entry       PaymentEntry? @relation(fields: [entryId], references: [id], onDelete: Restrict)
+  version     Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([fundingCardId])
+  @@index([accountId])
+  @@index([status, purchasedOn])
 }

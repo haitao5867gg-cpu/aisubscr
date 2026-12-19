@@ -11,6 +11,7 @@ test.beforeEach(async ({ page }, info) => {
   await page.getByLabel("密码", { exact: true }).fill("e2e-admin-pass");
   await page.getByRole("button", { name: "登录" }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/admin/products");
+  if(process.env.AISUBSCR_ENV==="staging")await page.getByRole("button",{name:"新增商品"}).click();
 });
 
 test("product validation names the affected fields and moves focus to the first error", async ({ page }) => {

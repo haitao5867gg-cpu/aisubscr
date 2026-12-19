@@ -3,6 +3,8 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import type { MailData } from "@/lib/mailboxes";
 import { type Run, type Box, btn, primary, fmt, health, stage, Editor, request } from "./panel";
+import { IpCorrection, IpLink, RegistrationField } from "@/components/admin/Registration";
+import { resourceUrl, resourceStates } from "@/lib/operations/shared";
 
 const actions: Record<string, string> = {
   create: "录入邮箱",
@@ -12,6 +14,7 @@ const actions: Record<string, string> = {
   inbox: "查看收件箱",
   simulate: "模拟交付",
   edit: "编辑资料",
+  registration: "修改注册资料",
   bulk: "批量更新",
   view: "查看",
   copy: "复制",
@@ -74,7 +77,23 @@ export function Details({ box: b, data, run, auth }: { box: Box; data: MailData;
                 批次<small>{b.batch}</small>
               </div>
               <div>
-                辅助邮箱<small>{b.recovery || "—"}</small>
+                辅助邮箱
+                <small>
+                  {b.recoveryInbox ? (
+                    <Link className="text-link" href={resourceUrl("recovery", b.recoveryInbox.id)}>
+                      {b.recovery} · {resourceStates[b.recoveryInbox.status]} ·{" "}
+                      {b.recoveryInbox._count.mailboxes}/{b.recoveryInbox.capacity}
+                    </Link>
+                  ) : (
+                    b.recovery || "—"
+                  )}
+                </small>
+              </div>
+              <div>
+                注册 IP
+                <small>
+                  <IpLink value={b.registrationIp} />
+                </small>
               </div>
               <div>
                 备注<small>{b.note || "—"}</small>
@@ -119,6 +138,18 @@ export function Details({ box: b, data, run, auth }: { box: Box; data: MailData;
               </button>
             )}
             {b.deliveredAt && <p>已模拟交付，密码和邮件访问已关闭。</p>}
+            {!active && (
+              <details>
+                <summary>补录历史注册 IP</summary>
+                <IpCorrection
+                  record={b}
+                  target="mailbox"
+                  onSaved={async () => {
+                    run(async () => "已更新注册 IP");
+                  }}
+                />
+              </details>
+            )}
           </section>
         ))}
       {tab === 1 &&
@@ -139,11 +170,18 @@ export function Details({ box: b, data, run, auth }: { box: Box; data: MailData;
                     <div>
                       检测 / 库存
                       <small>
-                        {a.checkStatus} · {a.stockStatus === "SOLD" ? "已售" : a.orderItem ? "已锁定" : "在库"}
+                        {a.checkStatus} ·{" "}
+                        {a.stockStatus === "SOLD" ? "已售" : a.orderItem ? "已锁定" : "在库"}
                       </small>
                     </div>
                     <div>
                       账号录入时间<small>{fmt(a.createdAt)}</small>
+                    </div>
+                    <div>
+                      注册 IP
+                      <small>
+                        <IpLink value={a.registrationIp} />
+                      </small>
                     </div>
                   </div>
                   {pay && (
@@ -159,9 +197,13 @@ export function Details({ box: b, data, run, auth }: { box: Box; data: MailData;
                 <>
                   <p>尚未关联</p>
                   {normal && !b.owner && (
-                    <button
-                      className={btn}
-                      onClick={() =>
+                    <form
+                      className="stack"
+                      method="post"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        const registrationIpId =
+                          new FormData(event.currentTarget).get("registrationIpId") || null;
                         run(async () => {
                           if (!confirm("确认已在 " + service + " 注册？这里只创建后台记录。")) return;
                           const res = await fetch("/api/admin/ai-accounts", {
@@ -170,15 +212,17 @@ export function Details({ box: b, data, run, auth }: { box: Box; data: MailData;
                             body: JSON.stringify({
                               platform: service === "CLAUDE" ? "Claude" : "GPT",
                               accountRef: b.email,
+                              registrationIpId,
                             }),
                           });
                           if (!res.ok) throw Error((await res.json()).error);
                           return "已创建并关联账号";
-                        })
-                      }
+                        });
+                      }}
                     >
-                      新增 {service} 账号记录
-                    </button>
+                      <RegistrationField />
+                      <button className={btn}>新增 {service} 账号记录</button>
+                    </form>
                   )}
                   {!normal && <p className="muted">邮箱状态正常后可新增记录。</p>}
                 </>

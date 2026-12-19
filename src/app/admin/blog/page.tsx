@@ -1,6 +1,7 @@
 import { requireAdminPage } from "@/lib/admin-page";
 import { prisma } from "@/lib/db";
-import { AdminBlogForm } from "@/components/AdminBlogForm";
+import { AdminBlogForm,BlogCatalog } from "@/components/AdminBlogForm";
+import { isStaging } from "@/lib/site";
 import { getDict } from "@/i18n";
 import { getLocale } from "@/i18n/server";
 
@@ -10,6 +11,7 @@ export default async function AdminBlogPage() {
   await requireAdminPage();
   const zh = getDict(await getLocale());
   const posts = await prisma.blogPost.findMany({ orderBy: { createdAt: "desc" } });
+  if(isStaging())return <div className="stack"><h1 className="page-title">{zh.admin.blog}</h1><BlogCatalog posts={posts}/></div>;
   return (
     <div className="stack">
       <h1 className="page-title">{zh.admin.blog}</h1>

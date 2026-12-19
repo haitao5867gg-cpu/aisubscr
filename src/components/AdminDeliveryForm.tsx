@@ -12,7 +12,8 @@ function fromShanghaiInput(value: string) {
   return value ? new Date(value + "+08:00").toISOString() : null;
 }
 
-export function AdminDeliveryForm({ orderId, version, published, requiresExpiry, estimatedAt, subscriptionEndsAt, planName, instructions }: {
+export function AdminDeliveryForm({ orderId, version, published, requiresExpiry, estimatedAt, subscriptionEndsAt, planName, instructions,platformEndsOn }: {
+  platformEndsOn?: string;
   orderId: string;
   version: number;
   published: boolean;
@@ -78,6 +79,7 @@ export function AdminDeliveryForm({ orderId, version, published, requiresExpiry,
         <div>
           <label className="label" htmlFor="delivery-expiry">{t.delivery.subscriptionEndsAt}</label>
           <input id="delivery-expiry" className="input" type="datetime-local" required={requiresExpiry} value={expiry} onChange={(event) => setExpiry(event.target.value)} />
+          {platformEndsOn&&expiry.slice(0,10)>platformEndsOn&&<p className="ops-warn" role="alert">关联账号最早在 {platformEndsOn} 到期，早于准备交付的服务截止日，请核对续费安排。</p>}
         </div>
         <div>
           <label className="label" htmlFor="delivery-instructions">{t.delivery.instructions}</label>

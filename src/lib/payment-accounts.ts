@@ -2,6 +2,15 @@ import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { aiPlatformKey } from "./ai-accounts";
+import { targets } from "./mailbox-service";
+import {
+  checkIp,
+  ipField,
+  ipSelect,
+  phoneForAccount,
+  phoneSelect,
+  ResourceError,
+} from "./operations/registration";
 import { writeAudit, type AuditActor } from "./audit";
 import { prisma } from "./db";
 import { parseListPage } from "./list-page";
@@ -11,10 +20,6 @@ const provider = z.enum(["APPLE", "GOOGLE"]);
 const status = z.enum(["UNKNOWN", "ACTIVE", "ISSUE", "DISABLED"]);
 const password = z.string().min(1).max(512);
 const id = z.string().min(1).max(80);
-const targets = {
-  CLAUDE: ["claude", "claude ai", "claude.ai", "anthropic", "anthropic claude", "claude pro"],
-  GPT: ["gpt", "chatgpt", "chat gpt", "chatgpt plus", "openai", "openai chatgpt"],
-};
 export const paymentBindingService = z.enum(["CLAUDE", "GPT"]);
 export type PaymentBindingService = z.infer<typeof paymentBindingService>;
 
@@ -23,13 +28,15 @@ const registeredAt = z
   .regex(/^\d{4}-\d{2}-\d{2}(?:T(?:[01]\d|2[0-3]):[0-5]\d)?$/)
   .refine((value) => z.iso.date().safeParse(value.slice(0, 10)).success);
 const currencies = new Set(Intl.supportedValuesOf("currency"));
-const money = z.string().regex(/^(?:0|[1-9]\d{0,11})(?:\.\d{1,4})?$/);
-const unit = z
+export const money = z.string().regex(/^(?:0|[1-9]\d{0,11})(?:\.\d{1,4})?$/);
+export const unit = z
   .string()
   .trim()
   .toUpperCase()
   .refine((v) => currencies.has(v));
 const details = z.strictObject({
+  registrationIpId: ipField,
+  phoneLineId: id.nullable().optional(),
   recovery: z.email().max(254).nullable().optional(),
   phone: z
     .string()
@@ -78,6 +85,8 @@ export const paymentAccountBindingChange = z.strictObject({
 });
 
 const accountSelect = {
+  registrationIpId: true,
+  phoneLineId: true,
   cost: true,
   costCurrency: true,
   purchasedAt: true,
@@ -99,7 +108,12 @@ const bindingSelect = {
   service: true,
   aiAccount: { select: aiAccountSelect },
 } satisfies Prisma.PaymentAccountBindingSelect;
-const accountWithBindings = { ...accountSelect, bindings: { select: bindingSelect } };
+const accountWithBindings = {
+  ...accountSelect,
+  registrationIp: { select: ipSelect },
+  phoneLine: { select: phoneSelect },
+  bindings: { select: bindingSelect },
+};
 
 export class PaymentAccountError extends Error {
   constructor(
@@ -160,6 +174,8 @@ export async function listPaymentAccounts(params: Record<string, string | string
     OR: query
       ? [
           { emailKey: { contains: query.toLowerCase() } },
+          { registrationIp: { address: { contains: query.toLowerCase() } } },
+          { phoneLine: { lastFour: query } },
           { note: { contains: query } },
           { bindings: { some: { aiAccount: { accountRefKey: { contains: query.toLowerCase() } } } } },
         ]
@@ -276,9 +292,11 @@ export async function createPaymentAccount(
   const passwordEnc = credential(accountId, password);
   try {
     const insert = async (tx: Prisma.TransactionClient) => {
+      await checkIp(tx, account.registrationIpId);
+      const phone = await phoneForAccount(tx, actor, account);
       const saved = await tx.paymentAccount.create({
         data: {
-          ...secureFields(accountId, account),
+          ...secureFields(accountId, { ...account, ...phone }),
           id: accountId,
           emailKey: account.email.toLowerCase(),
           passwordEnc,
@@ -320,6 +338,10 @@ export async function updatePaymentAccount(
         throw new PaymentAccountError("accountChanged");
       if (previous.currency && previous.currency !== account.currency)
         throw new PaymentAccountError("invalid");
+      if (previous.provider !== account.provider && (await tx.appleGiftCard.count({ where: { accountId } })))
+        throw new ResourceError("该账号已登记苹果礼品卡兑换，不能更换平台");
+      await checkIp(tx, account.registrationIpId, previous.registrationIpId, true);
+      const phone = await phoneForAccount(tx, actor, account, previous.phoneLineId);
       if (previous.balance !== account.balance && account.balance !== null) {
         await recordEntry(
           tx,
@@ -335,7 +357,7 @@ export async function updatePaymentAccount(
       const saved = await tx.paymentAccount.update({
         where: { id: accountId },
         data: {
-          ...secureFields(accountId, account),
+          ...secureFields(accountId, { ...account, ...phone }),
           emailKey: account.email.toLowerCase(),
           passwordEnc,
           updatedAt,
@@ -450,7 +472,7 @@ export async function changePaymentBinding(
   }
 }
 
-async function recordEntry(
+export async function recordEntry(
   tx: Prisma.TransactionClient,
   actor: AuditActor,
   accountId: string,
@@ -463,7 +485,7 @@ async function recordEntry(
 ) {
   const delta = new Prisma.Decimal(balance).minus(previous ?? 0).toFixed();
   if (previous !== null && delta === "0") return;
-  await tx.paymentEntry.create({
+  return tx.paymentEntry.create({
     data: { ...actor, accountId, delta, balance, currency, kind, note, aiRef },
   });
 }

@@ -41,14 +41,13 @@ for (const width of [1280, 390]) {
 
     const paths = await nav.getByRole("link").evaluateAll((links) => links.map((link) => link.getAttribute("href")!));
     const paymentAccounts = "/admin/payment-accounts";
+    const stagingLinks = [paymentAccounts, "/admin/mailboxes", "/admin/resources", "/admin/funding", "/admin/worklist"];
     if (process.env.AISUBSCR_ENV === "staging") {
-      expect(paths).toContain(paymentAccounts);
-      expect(paths).toContain("/admin/mailboxes");
+      for (const href of stagingLinks) expect(paths).toContain(href);
     } else {
-      expect(paths).not.toContain(paymentAccounts);
-      expect(paths).not.toContain("/admin/mailboxes");
+      for (const href of stagingLinks) expect(paths).not.toContain(href);
     }
-    expect(paths.filter((path) => path !== paymentAccounts && path !== "/admin/mailboxes")).toHaveLength(13);
+    expect(paths.filter((path) => !stagingLinks.includes(path))).toHaveLength(13);
     for (const path of paths) await visit(path);
 
     await visit("/admin/orders");
